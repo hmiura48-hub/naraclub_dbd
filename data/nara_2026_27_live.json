@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映（2026/12/06 00:47 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映（2026/12/06 00:58 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -282,8 +282,8 @@
       "name": "高畠 捷",
       "origin": "神奈川県",
       "apps": 5,
-      "starts": 5,
-      "subs": 0,
+      "starts": 1,
+      "subs": 4,
       "goals": 0
     },
     {
@@ -292,8 +292,8 @@
       "name": "宮崎 樹",
       "origin": "長野県",
       "apps": 2,
-      "starts": 2,
-      "subs": 0,
+      "starts": 0,
+      "subs": 2,
       "goals": 0
     },
     {
@@ -302,9 +302,9 @@
       "name": "田村 亮介",
       "origin": "奈良県",
       "apps": 19,
-      "starts": 19,
-      "subs": 0,
-      "goals": 1
+      "starts": 5,
+      "subs": 14,
+      "goals": 316
     },
     {
       "num": 8,
@@ -314,7 +314,7 @@
       "apps": 20,
       "starts": 20,
       "subs": 0,
-      "goals": 1
+      "goals": 291
     },
     {
       "num": 9,
@@ -322,9 +322,9 @@
       "name": "富樫 佑太",
       "origin": "東京都",
       "apps": 12,
-      "starts": 12,
-      "subs": 0,
-      "goals": 3
+      "starts": 10,
+      "subs": 2,
+      "goals": 736
     },
     {
       "num": 10,
@@ -342,9 +342,9 @@
       "name": "佐藤 諒",
       "origin": "愛知県",
       "apps": 19,
-      "starts": 19,
-      "subs": 0,
-      "goals": 4
+      "starts": 15,
+      "subs": 4,
+      "goals": 1122
     },
     {
       "num": 13,
@@ -352,9 +352,9 @@
       "name": "安藤 陸登",
       "origin": "兵庫県",
       "apps": 20,
-      "starts": 20,
-      "subs": 0,
-      "goals": 8
+      "starts": 17,
+      "subs": 3,
+      "goals": 2615
     },
     {
       "num": 14,
@@ -362,9 +362,9 @@
       "name": "望月 想空",
       "origin": "兵庫県",
       "apps": 20,
-      "starts": 20,
-      "subs": 0,
-      "goals": 6
+      "starts": 5,
+      "subs": 15,
+      "goals": 1908
     },
     {
       "num": 16,
@@ -382,8 +382,8 @@
       "name": "後藤 卓磨",
       "origin": "徳島県",
       "apps": 2,
-      "starts": 2,
-      "subs": 0,
+      "starts": 0,
+      "subs": 2,
       "goals": 0
     },
     {
@@ -402,8 +402,8 @@
       "name": "戸水 利紀",
       "origin": "アメリカ合衆国カリフォルニア州",
       "apps": 3,
-      "starts": 3,
-      "subs": 0,
+      "starts": 0,
+      "subs": 3,
       "goals": 0
     },
     {
@@ -412,9 +412,9 @@
       "name": "生駒 稀生",
       "origin": "鹿児島県",
       "apps": 19,
-      "starts": 19,
-      "subs": 0,
-      "goals": 2
+      "starts": 18,
+      "subs": 1,
+      "goals": 814
     },
     {
       "num": 26,
@@ -432,8 +432,8 @@
       "name": "中山 雅斗",
       "origin": "京都府",
       "apps": 3,
-      "starts": 3,
-      "subs": 0,
+      "starts": 0,
+      "subs": 3,
       "goals": 0
     },
     {
@@ -442,8 +442,8 @@
       "name": "一村 聖連",
       "origin": "熊本県",
       "apps": 9,
-      "starts": 9,
-      "subs": 0,
+      "starts": 1,
+      "subs": 8,
       "goals": 0
     },
     {
@@ -452,8 +452,8 @@
       "name": "増田 隼司",
       "origin": "大阪府",
       "apps": 12,
-      "starts": 12,
-      "subs": 0,
+      "starts": 9,
+      "subs": 3,
       "goals": 0
     },
     {
@@ -472,8 +472,8 @@
       "name": "石井 大生",
       "origin": "神奈川県",
       "apps": 15,
-      "starts": 15,
-      "subs": 0,
+      "starts": 8,
+      "subs": 7,
       "goals": 0
     },
     {
@@ -482,8 +482,8 @@
       "name": "濵名 元希",
       "origin": "福島県",
       "apps": 1,
-      "starts": 1,
-      "subs": 0,
+      "starts": 0,
+      "subs": 1,
       "goals": 0
     },
     {
@@ -492,8 +492,8 @@
       "name": "吉村 弦",
       "origin": "大阪府",
       "apps": 14,
-      "starts": 14,
-      "subs": 0,
+      "starts": 5,
+      "subs": 9,
       "goals": 0
     },
     {
@@ -512,9 +512,9 @@
       "name": "川西 翔太",
       "origin": "奈良県",
       "apps": 20,
-      "starts": 20,
-      "subs": 0,
-      "goals": 4
+      "starts": 18,
+      "subs": 2,
+      "goals": 1447
     },
     {
       "num": 49,
@@ -554,7 +554,7 @@
       "apps": 19,
       "starts": 19,
       "subs": 0,
-      "goals": 3
+      "goals": 1212
     },
     {
       "num": 70,
@@ -592,9 +592,9 @@
       "name": "森本 ヒマン",
       "origin": "栃木県",
       "apps": 18,
-      "starts": 18,
-      "subs": 0,
-      "goals": 3
+      "starts": 1,
+      "subs": 17,
+      "goals": 776
     }
   ],
   "upcoming": [
