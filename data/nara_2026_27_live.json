@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(36名)（2026/12/06 00:17 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名)（2026/12/06 00:25 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -286,16 +286,6 @@
       "goals": 0
     },
     {
-      "num": 5,
-      "pos": "MF",
-      "name": "鈴木 大誠",
-      "origin": "奈良県",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
       "num": 6,
       "pos": "DF",
       "name": "宮崎 樹",
@@ -496,32 +486,12 @@
       "goals": 0
     },
     {
-      "num": 38,
-      "pos": "MF",
-      "name": "宮下 菖悟",
-      "origin": "東京都",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
       "num": 40,
       "pos": "DF",
       "name": "吉村 弦",
       "origin": "大阪府",
       "apps": 14,
       "starts": 14,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 42,
-      "pos": "MF",
-      "name": "大志郎",
-      "origin": "埼玉県",
-      "apps": 0,
-      "starts": 0,
       "subs": 0,
       "goals": 0
     },
@@ -578,7 +548,7 @@
     {
       "num": 54,
       "pos": "FW",
-      "name": "修平",
+      "name": "川﨑 修平",
       "origin": "大阪府",
       "apps": 19,
       "starts": 19,
