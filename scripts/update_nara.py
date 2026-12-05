@@ -20,8 +20,9 @@ FOOTBALL_LAB_URLS = [
     "https://www.football-lab.jp/nara/",
 ]
 SPONAVI_NARA_SCHEDULE_URL = (
-    "https://soccer.yahoo.co.jp/jleague/category/j3/teams/30985/schedule?gk=68"
+    "https://soccer.yahoo.co.jp/jleague/category/j3/teams/30985/schedule"
 )
+SPONAVI_J3_TOP_URL = "https://soccer.yahoo.co.jp/jleague/category/j3"
 NARA_NEWS_URL = "https://naraclub.jp/archives/category/info"
 NARA_YT_VIDEOS_URL = "https://www.youtube.com/@naraclubtv/videos"
 DEFAULT_LATEST_HIGHLIGHT_ID = "4sRWC1kYAn8"
@@ -363,7 +364,6 @@ def fetch_nara_top_team_players() -> list[dict]:
 
 
 def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, int, int]]:
-    """Football LAB の選手スタッツ表から（出場・先発・途中）の3項目のみを抽出"""
     breakdown: dict[str, tuple[int, int, int]] = {}
     for url in FOOTBALL_LAB_URLS:
         try:
@@ -426,10 +426,6 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
 def merge_jleague_stats(
     players: list[dict], existing_players: list[dict] | None = None
 ) -> list[dict]:
-    """
-    ・出場 / 先発 / 途中：Football LAB から取得（取れない場合はJリーグ公式の出場数＋既存内訳）
-    ・得点（goals）：Jリーグ公式選手一覧ページの正確な得点数を優先して反映
-    """
     existing_by_key: dict[str, dict] = {}
     if existing_players:
         for ep in existing_players:
@@ -489,7 +485,6 @@ def merge_jleague_stats(
         key = normalize_name(p["name"])
         prev_ep = existing_by_key.get(key)
 
-        # 1. 出場・先発・途中の決定
         if key in breakdown:
             apps, starts, subs = breakdown[key]
             p["apps"] = apps
@@ -513,7 +508,6 @@ def merge_jleague_stats(
             p["starts"] = to_int(str(prev_ep.get("starts", 0)), 0)
             p["subs"] = to_int(str(prev_ep.get("subs", 0)), 0)
 
-        # 2. 得点数の決定（必ずJリーグ公式の得点数を使い、異常値を防ぐ）
         if key in jleague_apps_goals:
             _, goals = jleague_apps_goals[key]
             p["goals"] = goals
@@ -627,25 +621,35 @@ def fetch_sponavi_live_and_topics(
         if m_ko:
             ko_time = m_ko.group(1)
 
-    try:
-        sched_html = fetch_html(SPONAVI_NARA_SCHEDULE_URL)
-        soup = BeautifulSoup(sched_html, "html.parser")
-        for a in soup.select("a[href*='/game/']"):
-            href = a.get("href") or ""
-            m_gid = re.search(r"/game/(\d{10})", href)
-            if not m_gid:
-                continue
-            gid = m_gid.group(1)
-            row = a.find_parent(["tr", "li", "div"])
-            row_txt = unicodedata.normalize(
-                "NFKC", row.get_text(" ", strip=True) if row else a.get_text(" ", strip=True)
-            )
-            if gid.startswith(today_yyyymmdd) or today_slash in row_txt or today_kanji in row_txt:
-                game_id = gid
-                game_url = f"https://soccer.yahoo.co.jp/jleague/category/j3/game/{gid}/?gk=68"
+    # 1. スポナビ（クエリパラメータなしの正規URL）から本日の試合IDを検索
+    for list_url in [SPONAVI_NARA_SCHEDULE_URL, SPONAVI_J3_TOP_URL]:
+        try:
+            sched_html = fetch_html(list_url)
+            soup = BeautifulSoup(sched_html, "html.parser")
+            for a in soup.select("a[href*='/game/']"):
+                href = a.get("href") or ""
+                m_gid = re.search(r"/game/(\d{10})", href)
+                if not m_gid:
+                    continue
+                gid = m_gid.group(1)
+                row = a.find_parent(["tr", "li", "div"])
+                row_txt = unicodedata.normalize(
+                    "NFKC", row.get_text(" ", strip=True) if row else a.get_text(" ", strip=True)
+                )
+                is_nara_row = ("奈良" in row_txt) or (list_url == SPONAVI_NARA_SCHEDULE_URL)
+                is_today_row = (
+                    gid.startswith(today_yyyymmdd)
+                    or today_slash in row_txt
+                    or today_kanji in row_txt
+                )
+                if is_nara_row and is_today_row:
+                    game_id = gid
+                    game_url = f"https://soccer.yahoo.co.jp/jleague/category/j3/game/{gid}"
+                    break
+            if game_id:
                 break
-    except Exception as exc:
-        print("Sponavi schedule fetch error:", exc)
+        except Exception as exc:
+            print(f"Sponavi schedule fetch error ({list_url}):", exc)
 
     is_match_day = bool(game_id) or (
         isinstance(next_match, dict)
@@ -671,7 +675,7 @@ def fetch_sponavi_live_and_topics(
     preview_items: list[dict] = []
     event_items: list[dict] = []
 
-    if game_id:
+    if game_id and game_url:
         try:
             g_html = fetch_html(game_url)
             g_soup = BeautifulSoup(g_html, "html.parser")
@@ -735,7 +739,7 @@ def fetch_sponavi_live_and_topics(
         except Exception as exc:
             print("Sponavi game main fetch error:", exc)
 
-        text_url = f"https://soccer.yahoo.co.jp/jleague/category/j3/game/{game_id}/text?gk=68"
+        text_url = f"https://soccer.yahoo.co.jp/jleague/category/j3/game/{game_id}/text"
         try:
             t_html = fetch_html(text_url)
             t_soup = BeautifulSoup(t_html, "html.parser")
@@ -787,6 +791,8 @@ def fetch_sponavi_live_and_topics(
         except Exception as exc:
             print("Sponavi text live fetch error:", exc)
 
+    fallback_url = game_url or SPONAVI_NARA_SCHEDULE_URL
+
     live_match = {
         "isMatchDay": True,
         "state": state,
@@ -800,7 +806,7 @@ def fetch_sponavi_live_and_topics(
         "hs": hs_val,
         "as": as_val,
         "venue": venue_name,
-        "url": game_url or SPONAVI_NARA_SCHEDULE_URL,
+        "url": fallback_url,
     }
 
     if state in ("live", "finished") and event_items:
@@ -820,7 +826,7 @@ def fetch_sponavi_live_and_topics(
                 {
                     "badge": "MATCH DAY",
                     "text": f"本日は{sec_label} {home_name} vs {away_name}の試合開催日です。キックオフ後はここに選手交代・警告などの速報が表示されます。",
-                    "url": game_url or SPONAVI_NARA_SCHEDULE_URL,
+                    "url": fallback_url,
                 }
             ],
         }
