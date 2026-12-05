@@ -238,12 +238,12 @@
     }
 
     .live-clock {
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(254, 240, 138, 0.45);
       color: #fef08a;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 11px;
       border-radius: 999px;
       font-variant-numeric: tabular-nums;
     }
@@ -271,7 +271,7 @@
 
     .live-score-box {
       text-align: center;
-      min-width: 96px;
+      min-width: 104px;
     }
 
     .live-score {
@@ -285,12 +285,12 @@
     .live-state-tag {
       display: inline-block;
       margin-top: 4px;
-      padding: 2px 9px;
+      padding: 2px 10px;
       border-radius: 999px;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 900;
-      color: #fff;
-      background: rgba(255, 255, 255, 0.2);
+      color: #00103a;
+      background: #fde047;
     }
 
     .live-meta {
@@ -298,8 +298,14 @@
       color: #e2eaff;
       display: flex;
       flex-wrap: wrap;
+      justify-content: space-between;
       gap: 6px 14px;
-      margin-bottom: 10px;
+    }
+
+    .live-ext-link {
+      color: #fef08a;
+      font-weight: 800;
+      text-decoration: none;
     }
 
     /* フォーメーション・ピッチ図 */
@@ -308,6 +314,7 @@
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 12px;
       padding: 11px;
+      margin-top: 10px;
       margin-bottom: 10px;
     }
 
@@ -398,38 +405,71 @@
       margin-right: 4px;
     }
 
-    .live-events {
-      background: rgba(0, 16, 58, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+    /* TOPICS カード（見どころ / 交代・警告 / チーム最新情報） */
+    .topics-card {
+      display: none;
+    }
+
+    .topics-card.active {
+      display: block;
+    }
+
+    .topic-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .topic-item {
+      background: linear-gradient(135deg, #f7faff 0%, #fcf8fa 100%);
+      border: 1px solid #d4dfef;
+      border-left: 4px solid var(--nara-blue);
       border-radius: 12px;
       padding: 10px 12px;
     }
 
-    .live-events-title {
-      font-size: 11px;
-      font-weight: 800;
-      color: #fde047;
-      margin-bottom: 6px;
+    .topic-item.mode-live {
+      border-left-color: var(--nara-red);
     }
 
-    .live-event-item {
+    .topic-item.mode-preview {
+      border-left-color: #0c3294;
+    }
+
+    .topic-top {
       display: flex;
-      align-items: baseline;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .topic-badge {
+      display: inline-block;
+      background: var(--nara-blue);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .topic-item.mode-live .topic-badge {
+      background: var(--nara-red);
+    }
+
+    .topic-link {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--nara-blue);
+      text-decoration: none;
+    }
+
+    .topic-text {
       font-size: 12px;
-      padding: 4px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .live-event-item:last-child {
-      border-bottom: none;
-    }
-
-    .live-min {
-      font-weight: 900;
-      color: #fde047;
-      min-width: 36px;
-      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.5;
     }
 
     .card-head {
@@ -1035,8 +1075,17 @@
   <main class="container">
     <!-- メイン画面（ホーム） -->
     <section id="view-home" class="view active">
-      <!-- 試合速報・スタメン・フォーメーションカード（データ存在時のみ表示） -->
+      <!-- 試合開催日のスポナビ速報カード（前半◯分 / AT◯分 / スコア） -->
       <div id="live-match-card" class="card live-hero-card"></div>
+
+      <!-- TOPICS（試合前：見どころ / 試合中：交代・警告・得点 / 非開催日：チーム最新情報） -->
+      <div id="topics-card" class="card topics-card">
+        <div class="card-head">
+          <h2 class="card-title" id="topics-title">TOPICS</h2>
+          <span class="card-meta" id="topics-subtitle">--</span>
+        </div>
+        <div id="topics-list" class="topic-list"></div>
+      </div>
 
       <div class="card">
         <div class="card-head">
@@ -1163,16 +1212,9 @@
   </nav>
 
   <script>
-    /**
-     * GitHubリポジトリ内の最新データJSONパス
-     * GitHub Actions等でスポナビ・Jリーグ公式・クラブ公式から抽出したJSONを配置します。
-     */
     const LIVE_JSON_URL = "./data/nara_2026_27_live.json";
     const AUTO_REFRESH_MS = 180000; // 3分おきに自動チェック
 
-    /**
-     * ローカルファイル初期状態（ブランクデータ）
-     */
     const BLANK_DATA = {
       meta: {
         season: "2026/27",
@@ -1180,6 +1222,7 @@
         source: "未同期（右上の「↻ 更新」で最新データを取得）"
       },
       liveMatch: null,
+      topics: null,
       prevMatch: null,
       manOfTheMatch: null,
       nextMatch: null,
@@ -1221,16 +1264,11 @@
       return { rowClass: "", tagHtml: "" };
     }
 
-    /**
-     * フォーメーション＆スタメン描画
-     * lineup.lines: [["GK選手"], ["DF1", "DF2", "DF3", "DF4"], ["MF1", ...], ["FW1", ...]]
-     */
     function renderLineupBlock(lineup) {
       if (!lineup || !Array.isArray(lineup.lines) || lineup.lines.length === 0) {
         return "";
       }
 
-      // 相手ゴールを上側（FW上、GK下）に配置するため逆順描画
       const reversedLines = [...lineup.lines].reverse();
       const pitchRowsHtml = reversedLines.map((rowPlayers, rowIdx) => {
         const isGkRow = rowIdx === reversedLines.length - 1;
@@ -1267,55 +1305,103 @@
       const lm = state.liveMatch;
 
       dot.classList.remove("live", "synced");
-      if (lm && lm.isLive) {
+      const isActiveMatchDay = Boolean(lm && (lm.isMatchDay || lm.isLive || lm.statusText));
+      if (lm && lm.state === "live") {
         dot.classList.add("live");
       } else if (isSynced) {
         dot.classList.add("synced");
       }
 
-      if (!lm) {
+      if (!isActiveMatchDay) {
         card.classList.remove("active");
         card.innerHTML = "";
         return;
       }
 
-      const outcome = getOutcome(lm);
+      const hasScore = typeof lm.hs === "number" && typeof lm.as === "number";
+      const scoreDisplay = hasScore ? `${lm.hs} - ${lm.as}` : "VS";
+      const pillLabel = lm.state === "live"
+        ? `● LIVE 速報 · ${lm.sec || ""}`
+        : `MATCH DAY · ${lm.sec || ""}`;
+      const clockBadge = lm.statusText || lm.clockText || lm.date || "";
       const lineupHtml = renderLineupBlock(lm.lineup);
-      const eventsHtml = (lm.events || []).map((ev) => `
-        <div class="live-event-item">
-          <span class="live-min">${ev.min}</span>
-          <span>${ev.text}</span>
-        </div>
-      `).join("");
+      const eventsHtml = Array.isArray(lm.events) && lm.events.length > 0
+        ? `<div class="live-events">
+            <div class="live-events-title">⚡ 経過タイムライン</div>
+            ${lm.events.map((ev) => `
+              <div class="live-event-item">
+                <span class="live-min">${ev.min || ""}</span>
+                <span>${ev.text || ""}</span>
+              </div>
+            `).join("")}
+          </div>`
+        : "";
+
+      const extLinkHtml = lm.url
+        ? `<a class="live-ext-link" href="${lm.url}" target="_blank" rel="noopener noreferrer">スポナビ速報で見る ↗</a>`
+        : "";
 
       card.classList.add("active");
       card.innerHTML = `
         <div class="live-top-bar">
-          <span class="live-pill">● 試合速報 · ${lm.sec || ""}</span>
-          <span class="live-clock">${lm.clockText || lm.date || ""}</span>
+          <span class="live-pill">${pillLabel}</span>
+          <span class="live-clock">${clockBadge}</span>
         </div>
         <div class="live-scoreboard">
           <div class="live-team">${lm.home || ""}</div>
           <div class="live-score-box">
-            <div class="live-score">${lm.hs ?? "-"} - ${lm.as ?? "-"}</div>
-            <span class="live-state-tag">${lm.statusText || outcome.text}</span>
+            <div class="live-score">${scoreDisplay}</div>
+            <span class="live-state-tag">${clockBadge}</span>
           </div>
           <div class="live-team">${lm.away || ""}</div>
         </div>
         <div class="live-meta">
-          <span>🗓 ${lm.date || ""}</span>
-          <span>🏟 ${lm.venue || ""}</span>
+          <span>🗓 ${lm.date || ""}　🏟 ${lm.venue || ""}</span>
+          ${extLinkHtml}
         </div>
         ${lineupHtml}
-        <div class="live-events">
-          <div class="live-events-title">⚡ 速報タイムライン・経過</div>
-          ${eventsHtml || '<div class="live-event-item"><span>経過データ待機中</span></div>'}
-        </div>
+        ${eventsHtml}
       `;
+    }
+
+    function renderTopicsCard() {
+      const card = document.getElementById("topics-card");
+      const titleEl = document.getElementById("topics-title");
+      const subEl = document.getElementById("topics-subtitle");
+      const listEl = document.getElementById("topics-list");
+      const topics = state.topics;
+
+      if (!topics || !Array.isArray(topics.items) || topics.items.length === 0) {
+        card.classList.remove("active");
+        listEl.innerHTML = "";
+        return;
+      }
+
+      const mode = topics.mode || "offday";
+      titleEl.textContent = topics.title || "TOPICS";
+      subEl.textContent = topics.subtitle || "";
+
+      listEl.innerHTML = topics.items.map((it) => {
+        const linkHtml = it.url
+          ? `<a class="topic-link" href="${it.url}" target="_blank" rel="noopener noreferrer">詳細 ↗</a>`
+          : "";
+        return `
+          <div class="topic-item mode-${mode}">
+            <div class="topic-top">
+              <span class="topic-badge">${it.badge || "TOPICS"}</span>
+              ${linkHtml}
+            </div>
+            <div class="topic-text">${it.text || ""}</div>
+          </div>
+        `;
+      }).join("");
+
+      card.classList.add("active");
     }
 
     function renderHome() {
       renderLiveHero();
+      renderTopicsCard();
       document.getElementById("round-badge").textContent = state.meta.roundLabel || "--";
 
       // チーム成績KPI
@@ -1622,16 +1708,11 @@
       renderSchedule();
     }
 
-    /**
-     * 更新ボタンおよび定期同期ハンドラ
-     * リポジトリ内の JSON（スポナビ・Jリーグ公式・クラブ公式抽出データ）を取得して反映します。
-     */
     async function loadLiveData(isManual = false) {
       const btn = document.getElementById("btn-refresh");
       if (isManual && btn) btn.textContent = "↻ 取得中...";
 
       try {
-        // キャッシュを回避するためタイムスタンプを付与
         const res = await fetch(`${LIVE_JSON_URL}?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -1656,7 +1737,6 @@
           setTimeout(() => { btn.textContent = "↻ 更新"; }, 1600);
         }
       } catch (err) {
-        // ローカルファイル直接開きの際などJSONが存在しない場合はブランクを維持
         isSynced = false;
         state = structuredClone(BLANK_DATA);
         document.getElementById("synced-time").textContent = "";
@@ -1714,9 +1794,9 @@
     // 更新ボタンイベント
     document.getElementById("btn-refresh").addEventListener("click", () => loadLiveData(true));
 
-    // 初期描画（ローカル初期状態はブランク）
+    // 初期描画＆最新JSON同期
     renderAll();
-    // 定期自動更新
+    loadLiveData(false);
     setInterval(() => loadLiveData(false), AUTO_REFRESH_MS);
   </script>
 </body>
