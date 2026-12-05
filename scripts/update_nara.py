@@ -3,7 +3,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 from bs4 import BeautifulSoup
 
@@ -15,7 +15,13 @@ NARA_TOP_TEAM_URL = (
     "https://naraclub.jp/team/2026-27%E3%83%88%E3%83%83%E3%83%97%E3%83%81%E3%83%BC%E3%83%A0"
 )
 JLEAGUE_NARA_PLAYER_URL = "https://www.jleague.jp/club/nara/player/"
+JLEAGUE_DATA_STATS_URLS = [
+    "https://data.j-league.or.jp/SFTP01/?team_id=30985&competition_frame_id=3&year=2026",
+    "https://data.j-league.or.jp/SFTP01/?team_id=30985&competition_frame_id=3",
+]
 NARA_NEWS_URL = "https://naraclub.jp/archives/category/info"
+NARA_YT_VIDEOS_URL = "https://www.youtube.com/@naraclubtv/videos"
+DEFAULT_LATEST_HIGHLIGHT_ID = "4sRWC1kYAn8"
 JSON_PATH = Path("data/nara_2026_27_live.json")
 
 PREFECTURES = (
@@ -35,7 +41,8 @@ def fetch_html(url: str) -> str:
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                 "AppleWebKit/537.36 (KHTML, like Gecko) "
                 "Chrome/124.0.0.0 Safari/537.36"
-            )
+            ),
+            "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
         },
     )
     with urlopen(req, timeout=20) as res:
@@ -226,11 +233,8 @@ def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
 
 
 def is_rental_player(a_tag, card_txt: str) -> bool:
-    """期限付き移籍中の選手セクションに属しているかを判定"""
     if "期限付き移籍" in card_txt:
         return True
-    prev_h = a_tag.find_previous(["h2", "h3", "h4", "p", "div"])
-    # 直近の見出し・セクション文言を確認
     for el in a_tag.find_all_previous(["h2", "h3", "h4"]):
         h_txt = unicodedata.normalize("NFKC", el.get_text(" ", strip=True))
         if any(k in h_txt for k in ["期限付き移籍", "レンタル"]):
@@ -270,7 +274,6 @@ def extract_origin_from_detail(detail_url: str) -> str:
 
 
 def fetch_nara_top_team_players() -> list[dict]:
-    """期限付き移籍中を除いた2026/27トップチーム現役選手のみを抽出"""
     html = fetch_html(NARA_TOP_TEAM_URL)
     soup = BeautifulSoup(html, "html.parser")
 
@@ -302,7 +305,6 @@ def fetch_nara_top_team_players() -> list[dict]:
         ):
             continue
 
-        # 期限付き移籍中（鈴木大誠・宮下菖悟・岡﨑大志郎など）を除外
         if is_rental_player(a, card_txt):
             continue
 
@@ -320,7 +322,6 @@ def fetch_nara_top_team_players() -> list[dict]:
         if not (1 <= num <= 99) or num in seen_nums:
             continue
 
-        # 背番号・ポジション・ローマ字・県名を除き、異体字（﨑・髙など）や中黒を含むフルネームを保持
         work = re.sub(rf"\b{num}\b", " ", card_txt)
         work = re.sub(r"\b(?:GK|DF|MF|FW)\b", " ", work, flags=re.IGNORECASE)
         work = re.sub(rf"\b(?:{PREFECTURES})\b", " ", work)
@@ -358,69 +359,164 @@ def fetch_nara_top_team_players() -> list[dict]:
     return sorted(players, key=lambda x: x["num"])
 
 
-def merge_jleague_stats(players: list[dict]) -> list[dict]:
-    """現役トップチーム選手に絞って成績を反映（異体字を吸収して照合）"""
-    try:
-        html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
-        soup = BeautifulSoup(html, "html.parser")
-        stats_by_norm_name: dict[str, tuple[int, int, int, int]] = {}
+def parse_jleague_data_site_table(players: list[dict]) -> dict[str, tuple[int, int, int, int]]:
+    """J.LEAGUE Data Site の出場記録表から（出場・先発・途中・得点）の4項目を取得"""
+    stats_map: dict[str, tuple[int, int, int, int]] = {}
+    for url in JLEAGUE_DATA_STATS_URLS:
+        try:
+            html = fetch_html(url)
+            soup = BeautifulSoup(html, "html.parser")
 
-        for tr in soup.select("table tr"):
-            cells = [
-                unicodedata.normalize("NFKC", td.get_text(" ", strip=True)).strip()
-                for td in tr.find_all(["td", "th"])
-            ]
-            if len(cells) < 3:
-                continue
-
-            row_norm_joined = normalize_name(" ".join(cells))
-            matched_p = None
-            for p in players:
-                pn = normalize_name(p["name"])
-                if pn and pn in row_norm_joined:
-                    matched_p = p
-                    break
-
-            if not matched_p:
-                continue
-
-            nums = []
-            passed_name = False
-            for c in cells:
-                if normalize_name(matched_p["name"]) in normalize_name(c):
-                    passed_name = True
+            for table in soup.select("table"):
+                header_cells = [
+                    unicodedata.normalize("NFKC", th.get_text(" ", strip=True)).strip()
+                    for th in table.find_all("th")
+                ]
+                header_joined = " ".join(header_cells)
+                if "選手" not in header_joined and "出場" not in header_joined:
                     continue
-                if passed_name and re.fullmatch(r"\d{1,3}", c):
-                    val = int(c)
-                    if val <= 60:
-                        nums.append(val)
 
-            if len(nums) >= 4:
-                apps, starts, subs, goals = nums[-4:]
-            elif len(nums) == 3:
-                apps, starts, goals = nums
-                subs = max(0, apps - starts)
-            elif len(nums) == 2:
-                apps, goals = nums
-                starts = apps
-                subs = 0
-            elif len(nums) == 1:
-                apps, starts, subs, goals = nums[0], nums[0], 0, 0
-            else:
-                continue
+                # ヘッダーの列インデックスを特定
+                idx_apps = idx_starts = idx_subs = idx_goals = None
+                for idx, h in enumerate(header_cells):
+                    if ("出場" in h or "試合" in h) and idx_apps is None:
+                        idx_apps = idx
+                    elif "先発" in h and idx_starts is None:
+                        idx_starts = idx
+                    elif "途中" in h and idx_subs is None:
+                        idx_subs = idx
+                    elif "得点" in h and idx_goals is None:
+                        idx_goals = idx
 
-            stats_by_norm_name[normalize_name(matched_p["name"])] = (apps, starts, subs, goals)
+                for tr in table.find_all("tr"):
+                    cells = [
+                        unicodedata.normalize("NFKC", td.get_text(" ", strip=True)).strip()
+                        for td in tr.find_all(["td", "th"])
+                    ]
+                    if len(cells) < 4:
+                        continue
 
-        for p in players:
-            key = normalize_name(p["name"])
-            if key in stats_by_norm_name:
-                apps, starts, subs, goals = stats_by_norm_name[key]
-                p["apps"] = apps
-                p["starts"] = starts
-                p["subs"] = subs
-                p["goals"] = goals
-    except Exception as exc:
-        print("Stats merge error:", exc)
+                    row_norm = normalize_name(" ".join(cells))
+                    matched_p = None
+                    for p in players:
+                        pn = normalize_name(p["name"])
+                        if pn and pn in row_norm:
+                            matched_p = p
+                            break
+                    if not matched_p:
+                        continue
+
+                    if (
+                        idx_apps is not None
+                        and idx_starts is not None
+                        and idx_subs is not None
+                        and idx_goals is not None
+                        and max(idx_apps, idx_starts, idx_subs, idx_goals) < len(cells)
+                    ):
+                        apps = to_int(cells[idx_apps])
+                        starts = to_int(cells[idx_starts])
+                        subs = to_int(cells[idx_subs])
+                        goals = to_int(cells[idx_goals])
+                    else:
+                        # ヘッダー列数が異なる場合は名前以降の妥当な数値列（試合数・先発・途中・得点）から抽出
+                        nums = []
+                        passed_name = False
+                        for c in cells:
+                            if normalize_name(matched_p["name"]) in normalize_name(c):
+                                passed_name = True
+                                continue
+                            if passed_name and re.fullmatch(r"\d{1,3}", c):
+                                v = int(c)
+                                if v <= 60:
+                                    nums.append(v)
+                        if len(nums) >= 4:
+                            apps, starts, subs, goals = nums[0], nums[1], nums[2], nums[3]
+                        elif len(nums) == 3:
+                            apps, starts, goals = nums[0], nums[1], nums[2]
+                            subs = max(0, apps - starts)
+                        else:
+                            continue
+
+                    # 整合性補正（出場 = 先発 + 途中）
+                    if apps > 0 and starts + subs != apps and starts <= apps:
+                        subs = max(0, apps - starts)
+
+                    stats_map[normalize_name(matched_p["name"])] = (apps, starts, subs, goals)
+
+            if len(stats_map) >= 5:
+                return stats_map
+        except Exception as exc:
+            print(f"J.League Data Site fetch error ({url}):", exc)
+    return stats_map
+
+
+def merge_jleague_stats(players: list[dict]) -> list[dict]:
+    """J.LEAGUE Data Site（先発・途中内訳あり）を優先し、不足分をJリーグ公式選手ページから補完"""
+    stats_by_norm_name = parse_jleague_data_site_table(players)
+
+    if len(stats_by_norm_name) < 5:
+        try:
+            html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
+            soup = BeautifulSoup(html, "html.parser")
+
+            for tr in soup.select("table tr"):
+                cells = [
+                    unicodedata.normalize("NFKC", td.get_text(" ", strip=True)).strip()
+                    for td in tr.find_all(["td", "th"])
+                ]
+                if len(cells) < 3:
+                    continue
+
+                row_norm_joined = normalize_name(" ".join(cells))
+                matched_p = None
+                for p in players:
+                    pn = normalize_name(p["name"])
+                    if pn and pn in row_norm_joined:
+                        matched_p = p
+                        break
+
+                if not matched_p:
+                    continue
+
+                nums = []
+                passed_name = False
+                for c in cells:
+                    if normalize_name(matched_p["name"]) in normalize_name(c):
+                        passed_name = True
+                        continue
+                    if passed_name and re.fullmatch(r"\d{1,3}", c):
+                        val = int(c)
+                        if val <= 60:
+                            nums.append(val)
+
+                if len(nums) >= 4:
+                    apps, starts, subs, goals = nums[-4:]
+                elif len(nums) == 3:
+                    apps, starts, goals = nums
+                    subs = max(0, apps - starts)
+                elif len(nums) == 2:
+                    apps, goals = nums
+                    starts = apps
+                    subs = 0
+                elif len(nums) == 1:
+                    apps, starts, subs, goals = nums[0], nums[0], 0, 0
+                else:
+                    continue
+
+                key = normalize_name(matched_p["name"])
+                if key not in stats_by_norm_name:
+                    stats_by_norm_name[key] = (apps, starts, subs, goals)
+        except Exception as exc:
+            print("Fallback stats merge error:", exc)
+
+    for p in players:
+        key = normalize_name(p["name"])
+        if key in stats_by_norm_name:
+            apps, starts, subs, goals = stats_by_norm_name[key]
+            p["apps"] = apps
+            p["starts"] = starts
+            p["subs"] = subs
+            p["goals"] = goals
 
     return players
 
@@ -460,6 +556,58 @@ def fetch_latest_mom(players: list[dict], prev_match: dict | None) -> dict | Non
     except Exception as exc:
         print("MOM fetch error:", exc)
     return None
+
+
+def fetch_highlight_youtube_id(prev_match: dict | None) -> str:
+    opponent_kw = ""
+    sec_kw = ""
+    if prev_match:
+        home = prev_match.get("home", "")
+        away = prev_match.get("away", "")
+        opponent = away if "奈良" in home else home
+        opponent_kw = re.sub(r"(FC|SC|AC)$", "", opponent, flags=re.IGNORECASE).strip()
+        sec_kw = prev_match.get("sec", "")
+
+    search_query = f"ハイライト 奈良クラブ {opponent_kw} {sec_kw}".strip()
+    try:
+        search_url = f"https://www.youtube.com/results?search_query={quote(search_query)}"
+        html = fetch_html(search_url)
+        matches = re.findall(r'"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"', html)
+        seen_ids: list[str] = []
+        for vid in matches:
+            if vid not in seen_ids:
+                seen_ids.append(vid)
+
+        for vid in seen_ids[:15]:
+            idx = html.find(f'"videoId":"{vid}"')
+            if idx == -1:
+                continue
+            window = unicodedata.normalize("NFKC", html[max(0, idx - 300) : idx + 600])
+            has_highlight = ("ハイライト" in window) or ("HIGHLIGHT" in window.upper())
+            has_nara = ("奈良" in window) or ("NARA" in window.upper())
+            has_opp = (not opponent_kw) or (opponent_kw.lower() in window.lower())
+            if has_highlight and has_nara and has_opp:
+                return vid
+    except Exception as exc:
+        print("YouTube search highlight error:", exc)
+
+    try:
+        ch_html = fetch_html(NARA_YT_VIDEOS_URL)
+        vids = re.findall(r'"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"', ch_html)
+        for vid in vids[:12]:
+            idx = ch_html.find(f'"videoId":"{vid}"')
+            if idx == -1:
+                continue
+            window = unicodedata.normalize("NFKC", ch_html[max(0, idx - 250) : idx + 500])
+            if "ハイライト" in window or "HIGHLIGHT" in window.upper():
+                return vid
+    except Exception as exc:
+        print("NARA CLUB TV highlight error:", exc)
+
+    if prev_match and ("高知" in prev_match.get("home", "") or "高知" in prev_match.get("away", "")):
+        return DEFAULT_LATEST_HIGHLIGHT_ID
+
+    return DEFAULT_LATEST_HIGHLIGHT_ID
 
 
 def main() -> None:
@@ -529,6 +677,18 @@ def main() -> None:
             status_notes.append("MOM更新")
     except Exception as exc:
         print("MOM update error:", exc)
+
+    try:
+        prev_m = data.get("prevMatch")
+        yt_id = fetch_highlight_youtube_id(prev_m)
+        if yt_id:
+            if isinstance(prev_m, dict):
+                prev_m["highlightYoutubeId"] = yt_id
+            data.setdefault("highlight", {})
+            data["highlight"]["youtubeId"] = yt_id
+            status_notes.append("ハイライト反映")
+    except Exception as exc:
+        print("Highlight update error:", exc)
 
     joined_notes = " / ".join(status_notes) if status_notes else "前回データ維持"
     data["meta"]["source"] = f"自動更新: {joined_notes}（{now_str}）"
