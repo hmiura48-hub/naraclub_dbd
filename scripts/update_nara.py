@@ -433,4 +433,11 @@ def main() -> None:
     data["meta"]["source"] = f"自動更新: {joined_notes}（{now_str}）"
 
     JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
-    
+    JSON_PATH.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+if __name__ == "__main__":
+    main()
