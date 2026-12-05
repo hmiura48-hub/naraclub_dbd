@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(31名)（2026/12/05 23:56 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(36名)（2026/12/06 00:17 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -409,7 +409,7 @@
       "num": 21,
       "pos": "MF",
       "name": "戸水 利紀",
-      "origin": "",
+      "origin": "アメリカ合衆国カリフォルニア州",
       "apps": 3,
       "starts": 3,
       "subs": 0,
@@ -496,12 +496,42 @@
       "goals": 0
     },
     {
+      "num": 38,
+      "pos": "MF",
+      "name": "宮下 菖悟",
+      "origin": "東京都",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
       "num": 40,
       "pos": "DF",
       "name": "吉村 弦",
       "origin": "大阪府",
       "apps": 14,
       "starts": 14,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 42,
+      "pos": "MF",
+      "name": "大志郎",
+      "origin": "埼玉県",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 47,
+      "pos": "MF",
+      "name": "オラスンカンミ アブドゥルワヒード",
+      "origin": "ナイジェリア",
+      "apps": 0,
+      "starts": 0,
       "subs": 0,
       "goals": 0
     },
@@ -518,7 +548,7 @@
     {
       "num": 49,
       "pos": "GK",
-      "name": "宮澤 樹",
+      "name": "黒川 雷平",
       "origin": "愛媛県",
       "apps": 0,
       "starts": 0,
@@ -538,7 +568,7 @@
     {
       "num": 51,
       "pos": "GK",
-      "name": "宮澤 樹",
+      "name": "関沼 海亜",
       "origin": "群馬県",
       "apps": 0,
       "starts": 0,
@@ -556,19 +586,39 @@
       "goals": 3
     },
     {
-      "num": 96,
-      "pos": "GK",
-      "name": "宮澤 樹",
-      "origin": "",
+      "num": 70,
+      "pos": "FW",
+      "name": "シワコーン・ポンサン",
+      "origin": "タイ王国",
       "apps": 0,
       "starts": 0,
       "subs": 0,
       "goals": 0
     },
     {
+      "num": 77,
+      "pos": "MF",
+      "name": "ナンティパット・チャイマン",
+      "origin": "タイ王国",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 96,
+      "pos": "GK",
+      "name": "マルク・ヴィト",
+      "origin": "スペイン",
+      "apps": 20,
+      "starts": 20,
+      "subs": 0,
+      "goals": 0
+    },
+    {
       "num": 99,
       "pos": "FW",
-      "name": "森本",
+      "name": "森本 ヒマン",
       "origin": "栃木県",
       "apps": 18,
       "starts": 18,
