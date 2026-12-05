@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(13名)（2026/12/05 23:04 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(31名)（2026/12/05 23:56 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -267,9 +267,9 @@
   "players": [
     {
       "num": 1,
-      "pos": "MF",
-      "name": "福島県",
-      "origin": "",
+      "pos": "GK",
+      "name": "宮澤 樹",
+      "origin": "長野県",
       "apps": 0,
       "starts": 0,
       "subs": 0,
@@ -278,97 +278,137 @@
     {
       "num": 2,
       "pos": "DF",
-      "name": "長野県",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 3,
-      "pos": "DF",
-      "name": "京都府",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
+      "name": "高畠 捷",
+      "origin": "神奈川県",
+      "apps": 5,
+      "starts": 5,
       "subs": 0,
       "goals": 0
     },
     {
       "num": 5,
-      "pos": "DF",
-      "name": "神奈川県",
-      "origin": "",
+      "pos": "MF",
+      "name": "鈴木 大誠",
+      "origin": "奈良県",
       "apps": 0,
       "starts": 0,
       "subs": 0,
       "goals": 0
     },
     {
-      "num": 9,
+      "num": 6,
+      "pos": "DF",
+      "name": "宮崎 樹",
+      "origin": "長野県",
+      "apps": 2,
+      "starts": 2,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 7,
       "pos": "MF",
-      "name": "熊本県",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
+      "name": "田村 亮介",
+      "origin": "奈良県",
+      "apps": 19,
+      "starts": 19,
+      "subs": 0,
+      "goals": 1
+    },
+    {
+      "num": 8,
+      "pos": "DF",
+      "name": "吉田 新",
+      "origin": "千葉県",
+      "apps": 20,
+      "starts": 20,
+      "subs": 0,
+      "goals": 1
+    },
+    {
+      "num": 9,
+      "pos": "FW",
+      "name": "富樫 佑太",
+      "origin": "東京都",
+      "apps": 12,
+      "starts": 12,
+      "subs": 0,
+      "goals": 3
+    },
+    {
+      "num": 10,
+      "pos": "MF",
+      "name": "森田 凜",
+      "origin": "徳島県",
+      "apps": 20,
+      "starts": 20,
       "subs": 0,
       "goals": 0
     },
     {
       "num": 11,
-      "pos": "DF",
-      "name": "徳島県",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
+      "pos": "MF",
+      "name": "佐藤 諒",
+      "origin": "愛知県",
+      "apps": 19,
+      "starts": 19,
       "subs": 0,
-      "goals": 0
+      "goals": 4
     },
     {
-      "num": 12,
+      "num": 13,
       "pos": "MF",
-      "name": "大阪府",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
+      "name": "安藤 陸登",
+      "origin": "兵庫県",
+      "apps": 20,
+      "starts": 20,
       "subs": 0,
-      "goals": 0
+      "goals": 8
     },
     {
       "num": 14,
-      "pos": "DF",
-      "name": "大阪府",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
+      "pos": "FW",
+      "name": "望月 想空",
+      "origin": "兵庫県",
+      "apps": 20,
+      "starts": 20,
       "subs": 0,
-      "goals": 0
+      "goals": 6
     },
     {
-      "num": 15,
+      "num": 16,
       "pos": "DF",
-      "name": "神奈川県",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 17,
-      "pos": "DF",
-      "name": "神奈川県",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
+      "name": "奥田 雄大",
+      "origin": "徳島県",
+      "apps": 11,
+      "starts": 11,
       "subs": 0,
       "goals": 0
     },
     {
       "num": 18,
+      "pos": "MF",
+      "name": "後藤 卓磨",
+      "origin": "徳島県",
+      "apps": 2,
+      "starts": 2,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 19,
       "pos": "FW",
-      "name": "栃木県",
+      "name": "関口 智也",
+      "origin": "北海道",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 21,
+      "pos": "MF",
+      "name": "戸水 利紀",
       "origin": "",
       "apps": 3,
       "starts": 3,
@@ -376,24 +416,164 @@
       "goals": 0
     },
     {
-      "num": 19,
+      "num": 22,
       "pos": "DF",
-      "name": "鹿児島県",
-      "origin": "",
-      "apps": 2,
-      "starts": 2,
+      "name": "生駒 稀生",
+      "origin": "鹿児島県",
+      "apps": 19,
+      "starts": 19,
+      "subs": 0,
+      "goals": 2
+    },
+    {
+      "num": 26,
+      "pos": "DF",
+      "name": "井上 秀悟",
+      "origin": "奈良県",
+      "apps": 0,
+      "starts": 0,
       "subs": 0,
       "goals": 0
     },
     {
-      "num": 20,
+      "num": 27,
+      "pos": "DF",
+      "name": "中山 雅斗",
+      "origin": "京都府",
+      "apps": 3,
+      "starts": 3,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 29,
+      "pos": "MF",
+      "name": "一村 聖連",
+      "origin": "熊本県",
+      "apps": 9,
+      "starts": 9,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 30,
+      "pos": "MF",
+      "name": "増田 隼司",
+      "origin": "大阪府",
+      "apps": 12,
+      "starts": 12,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 33,
+      "pos": "DF",
+      "name": "佐藤 大翔",
+      "origin": "神奈川県",
+      "apps": 17,
+      "starts": 17,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 36,
+      "pos": "DF",
+      "name": "石井 大生",
+      "origin": "神奈川県",
+      "apps": 15,
+      "starts": 15,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 37,
+      "pos": "MF",
+      "name": "濵名 元希",
+      "origin": "福島県",
+      "apps": 1,
+      "starts": 1,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 40,
+      "pos": "DF",
+      "name": "吉村 弦",
+      "origin": "大阪府",
+      "apps": 14,
+      "starts": 14,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 48,
+      "pos": "MF",
+      "name": "川西 翔太",
+      "origin": "奈良県",
+      "apps": 20,
+      "starts": 20,
+      "subs": 0,
+      "goals": 4
+    },
+    {
+      "num": 49,
       "pos": "GK",
-      "name": "スペイン",
+      "name": "宮澤 樹",
+      "origin": "愛媛県",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 50,
+      "pos": "MF",
+      "name": "芝本 蓮",
+      "origin": "大阪府",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 51,
+      "pos": "GK",
+      "name": "宮澤 樹",
+      "origin": "群馬県",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 54,
+      "pos": "FW",
+      "name": "修平",
+      "origin": "大阪府",
+      "apps": 19,
+      "starts": 19,
+      "subs": 0,
+      "goals": 3
+    },
+    {
+      "num": 96,
+      "pos": "GK",
+      "name": "宮澤 樹",
       "origin": "",
       "apps": 0,
       "starts": 0,
       "subs": 0,
       "goals": 0
+    },
+    {
+      "num": 99,
+      "pos": "FW",
+      "name": "森本",
+      "origin": "栃木県",
+      "apps": 18,
+      "starts": 18,
+      "subs": 0,
+      "goals": 3
     }
   ],
   "upcoming": [
