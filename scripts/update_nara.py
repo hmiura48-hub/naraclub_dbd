@@ -57,7 +57,15 @@ def to_int(text: str, default: int = 0) -> int:
 
 
 def normalize_name(name: str) -> str:
-    return re.sub(r"[\s　]+", "", unicodedata.normalize("NFKC", name or "")).strip()
+    s = unicodedata.normalize("NFKC", name or "")
+    s = (
+        s.replace("﨑", "崎")
+        .replace("髙", "高")
+        .replace("濱", "浜")
+        .replace("邊", "辺")
+        .replace("邉", "辺")
+    )
+    return re.sub(r"[\s　・･]+", "", s).strip()
 
 
 def detect_pos(text: str) -> str | None:
@@ -217,14 +225,8 @@ def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
     return results, upcoming
 
 
-def parse_player_detail(
-    detail_url: str, fallback_num: int, fallback_pos: str, fallback_name: str
-) -> dict:
-    num = fallback_num
-    pos = fallback_pos
-    name = fallback_name
-    origin = ""
-
+def extract_origin_from_detail(detail_url: str) -> str:
+    """選手個別ページから出身地のみを安全に取得"""
     try:
         html = fetch_html(detail_url)
         soup = BeautifulSoup(html, "html.parser")
@@ -232,63 +234,52 @@ def parse_player_detail(
         lines = [re.sub(r"\s+", " ", ln).strip() for ln in full_txt.splitlines() if ln.strip()]
 
         for i, ln in enumerate(lines):
-            if "出身地" in ln:
-                after = re.sub(r".*出身地\s*[:：]?\s*", "", ln).strip()
+            if "出身" in ln:
+                after = re.sub(r".*出身地?\s*[:：]?\s*", "", ln).strip()
                 if not after and i + 1 < len(lines):
                     after = lines[i + 1].strip()
-                m_pref = re.search(rf"({PREFECTURES}|[A-Za-z・]+)", after)
+                m_pref = re.search(rf"({PREFECTURES})", after)
                 if m_pref:
-                    origin = m_pref.group(1)
-
-            m_pos_num = re.fullmatch(r"(GK|DF|MF|FW)\s*(\d{1,2})", ln, re.IGNORECASE)
-            if m_pos_num:
-                pos = m_pos_num.group(1).upper()
-                num = int(m_pos_num.group(2))
+                    return m_pref.group(1)
+                if after and len(after) <= 16 and not any(w in after for w in ["生年月日", "身長", "体重", "経歴"]):
+                    return after
     except Exception as exc:
-        print(f"Player detail error ({detail_url}):", exc)
-
-    return {
-        "num": num,
-        "pos": pos,
-        "name": name,
-        "origin": origin,
-        "apps": 0,
-        "starts": 0,
-        "subs": 0,
-        "goals": 0,
-    }
+        print(f"Origin fetch error ({detail_url}):", exc)
+    return ""
 
 
 def fetch_nara_top_team_players() -> list[dict]:
+    """2026/27トップチームページに掲載されている現役選手のみを抽出"""
     html = fetch_html(NARA_TOP_TEAM_URL)
     soup = BeautifulSoup(html, "html.parser")
 
-    player_entries: list[tuple[str, int, str, str]] = []
+    players: list[dict] = []
     seen_urls: set[str] = set()
+    seen_nums: set[int] = set()
 
     for a in soup.select("a[href*='/archives/player/']"):
         href = a.get("href") or ""
-        abs_url = urljoin(NARA_TOP_TEAM_URL, href)
+        abs_url = urljoin(NARA_TOP_TEAM_URL, href).split("#")[0].rstrip("/") + "/"
         if abs_url in seen_urls:
             continue
 
-        card = a.find_parent(["li", "article", "div"])
-        card_txt = unicodedata.normalize(
-            "NFKC", card.get_text(" ", strip=True) if card else a.get_text(" ", strip=True)
-        )
-        if len(card_txt) > 140:
-            card_txt = unicodedata.normalize("NFKC", a.get_text(" ", strip=True))
+        # 1選手分の最小カード要素（リンク自身、または子要素リンクが1つだけの親要素）を探す
+        card = a
+        for parent in a.parents:
+            if parent.name in ("li", "article", "div"):
+                child_links = parent.select("a[href*='/archives/player/']")
+                txt_len = len(unicodedata.normalize("NFKC", parent.get_text(" ", strip=True)))
+                if len(child_links) == 1 and txt_len <= 120:
+                    card = parent
+                    break
+                if len(child_links) > 1:
+                    break
 
-        if any(role in card_txt for role in ["監督", "コーチ", "トレーナー", "スタッフ", "マネージャー"]):
+        card_txt = unicodedata.normalize("NFKC", card.get_text(" ", strip=True))
+        if any(role in card_txt for role in ["監督", "コーチ", "トレーナー", "スタッフ", "マネージャー", "フィジオ"]):
             continue
 
-        num_m = re.search(r"\b(\d{1,2})\b", card_txt)
-        if not num_m:
-            continue
-        num = int(num_m.group(1))
-        if not (1 <= num <= 99):
-            continue
-
+        # ポジション特定（カード内 → 直前の見出し）
         pos = detect_pos(card_txt)
         if not pos:
             prev_h = a.find_previous(["h2", "h3", "h4"])
@@ -296,37 +287,53 @@ def fetch_nara_top_team_players() -> list[dict]:
                 pos = detect_pos(prev_h.get_text(" ", strip=True))
         pos = pos or "MF"
 
+        # 背番号特定
+        num_m = re.search(r"\b(\d{1,2})\b", card_txt)
+        if not num_m:
+            continue
+        num = int(num_m.group(1))
+        if not (1 <= num <= 99) or num in seen_nums:
+            continue
+
+        # 選手名特定：背番号・ポジション・英語ローマ字・県名を除いた名前部分
         work = re.sub(rf"\b{num}\b", " ", card_txt)
         work = re.sub(r"\b(?:GK|DF|MF|FW)\b", " ", work, flags=re.IGNORECASE)
         work = re.sub(rf"\b(?:{PREFECTURES})\b", " ", work)
-        jp_parts = re.findall(r"[一-龠々ヶー]{1,8}(?:\s+[一-龠々ヶー]{1,8})?", work)
-        name = ""
-        for cand in jp_parts:
-            c_clean = re.sub(r"\s+", " ", cand).strip()
-            if 2 <= len(c_clean) <= 12 and c_clean not in {"奈良クラブ", "選手一覧", "プロフィール"}:
-                name = c_clean
-                break
+        # ローマ字（英字連続部分）を除去
+        work = re.sub(r"[A-Za-z.'\-]+", " ", work)
+        work = re.sub(r"\s+", " ", work).strip()
 
-        if not name:
+        # 漢字・かな・カナ・中黒を含む氏名部分を取り出す
+        name_m = re.search(r"[一-龠々ヶーぁ-んァ-ヶ・]{2,14}(?:\s+[一-龠々ヶーぁ-んァ-ヶ・]{1,10})?", work)
+        if not name_m:
+            continue
+        name = re.sub(r"\s+", " ", name_m.group(0)).strip()
+        if len(name) < 2 or name in {"奈良クラブ", "選手一覧", "プロフィール"}:
             continue
 
         seen_urls.add(abs_url)
-        player_entries.append((abs_url, num, pos, name))
+        seen_nums.add(num)
 
-    players: list[dict] = []
-    seen_nums: set[int] = set()
+        origin = extract_origin_from_detail(abs_url)
 
-    for detail_url, num, pos, name in player_entries:
-        p = parse_player_detail(detail_url, num, pos, name)
-        if p["num"] in seen_nums:
-            continue
-        seen_nums.add(p["num"])
-        players.append(p)
+        players.append(
+            {
+                "num": num,
+                "pos": pos,
+                "name": name,
+                "origin": origin,
+                "apps": 0,
+                "starts": 0,
+                "subs": 0,
+                "goals": 0,
+            }
+        )
 
     return sorted(players, key=lambda x: x["num"])
 
 
 def merge_jleague_stats(players: list[dict]) -> list[dict]:
+    """現在トップチームに所属する選手に絞ってJリーグ公式の成績を反映"""
     try:
         html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
         soup = BeautifulSoup(html, "html.parser")
@@ -351,7 +358,17 @@ def merge_jleague_stats(players: list[dict]) -> list[dict]:
             if not matched_p:
                 continue
 
-            nums = [int(c) for c in cells if re.fullmatch(r"\d{1,3}", c) and int(c) <= 60]
+            nums = []
+            passed_name = False
+            for c in cells:
+                if normalize_name(matched_p["name"]) in normalize_name(c):
+                    passed_name = True
+                    continue
+                if passed_name and re.fullmatch(r"\d{1,3}", c):
+                    val = int(c)
+                    if val <= 60:
+                        nums.append(val)
+
             if len(nums) >= 4:
                 apps, starts, subs, goals = nums[-4:]
             elif len(nums) == 3:
