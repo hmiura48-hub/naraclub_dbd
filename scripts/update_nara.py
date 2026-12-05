@@ -217,8 +217,9 @@ def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
     return results, upcoming
 
 
-def parse_player_detail(detail_url: str, fallback_num: int, fallback_pos: str, fallback_name: str) -> dict:
-    """各選手の個別ページ（/archives/player/...）から背番号・ポジション・名前・出身地を取得"""
+def parse_player_detail(
+    detail_url: str, fallback_num: int, fallback_pos: str, fallback_name: str
+) -> dict:
     num = fallback_num
     pos = fallback_pos
     name = fallback_name
@@ -231,7 +232,6 @@ def parse_player_detail(detail_url: str, fallback_num: int, fallback_pos: str, f
         lines = [re.sub(r"\s+", " ", ln).strip() for ln in full_txt.splitlines() if ln.strip()]
 
         for i, ln in enumerate(lines):
-            # 出身地行の検出
             if "出身地" in ln:
                 after = re.sub(r".*出身地\s*[:：]?\s*", "", ln).strip()
                 if not after and i + 1 < len(lines):
@@ -240,7 +240,6 @@ def parse_player_detail(detail_url: str, fallback_num: int, fallback_pos: str, f
                 if m_pref:
                     origin = m_pref.group(1)
 
-            # ポジションと背番号の検出（例: "MF18" や "MF" と "18"）
             m_pos_num = re.fullmatch(r"(GK|DF|MF|FW)\s*(\d{1,2})", ln, re.IGNORECASE)
             if m_pos_num:
                 pos = m_pos_num.group(1).upper()
@@ -261,11 +260,9 @@ def parse_player_detail(detail_url: str, fallback_num: int, fallback_pos: str, f
 
 
 def fetch_nara_top_team_players() -> list[dict]:
-    """奈良クラブ公式 2026/27トップチーム一覧から全選手を取得（移籍・新加入に自動対応）"""
     html = fetch_html(NARA_TOP_TEAM_URL)
     soup = BeautifulSoup(html, "html.parser")
 
-    # /archives/player/ を含むリンクを収集（監督・スタッフは除外）
     player_entries: list[tuple[str, int, str, str]] = []
     seen_urls: set[str] = set()
 
@@ -282,11 +279,9 @@ def fetch_nara_top_team_players() -> list[dict]:
         if len(card_txt) > 140:
             card_txt = unicodedata.normalize("NFKC", a.get_text(" ", strip=True))
 
-        # 監督・コーチ・スタッフ行を除外
         if any(role in card_txt for role in ["監督", "コーチ", "トレーナー", "スタッフ", "マネージャー"]):
             continue
 
-        # 背番号を抽出
         num_m = re.search(r"\b(\d{1,2})\b", card_txt)
         if not num_m:
             continue
@@ -294,7 +289,6 @@ def fetch_nara_top_team_players() -> list[dict]:
         if not (1 <= num <= 99):
             continue
 
-        # 選手名（漢字・かな・カナの氏名部分を抽出。県名・ポジション・英語名は除外）
         pos = detect_pos(card_txt)
         if not pos:
             prev_h = a.find_previous(["h2", "h3", "h4"])
@@ -302,11 +296,9 @@ def fetch_nara_top_team_players() -> list[dict]:
                 pos = detect_pos(prev_h.get_text(" ", strip=True))
         pos = pos or "MF"
 
-        # テキストから背番号・ポジション・ローマ字・県名を除いて氏名候補を抜き出す
         work = re.sub(rf"\b{num}\b", " ", card_txt)
         work = re.sub(r"\b(?:GK|DF|MF|FW)\b", " ", work, flags=re.IGNORECASE)
         work = re.sub(rf"\b(?:{PREFECTURES})\b", " ", work)
-        # 英字（ローマ字表記）を除去して日本語氏名を取り出す
         jp_parts = re.findall(r"[一-龠々ヶー]{1,8}(?:\s+[一-龠々ヶー]{1,8})?", work)
         name = ""
         for cand in jp_parts:
@@ -335,7 +327,6 @@ def fetch_nara_top_team_players() -> list[dict]:
 
 
 def merge_jleague_stats(players: list[dict]) -> list[dict]:
-    """Jリーグ公式 奈良クラブ選手ページから出場数・得点数を選手名一致で反映"""
     try:
         html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
         soup = BeautifulSoup(html, "html.parser")
@@ -360,7 +351,6 @@ def merge_jleague_stats(players: list[dict]) -> list[dict]:
             if not matched_p:
                 continue
 
-            # 行内の数値（背番号・生年月日・身長体重などを除く妥当な試合数・得点範囲）を抽出
             nums = [int(c) for c in cells if re.fullmatch(r"\d{1,3}", c) and int(c) <= 60]
             if len(nums) >= 4:
                 apps, starts, subs, goals = nums[-4:]
@@ -429,4 +419,83 @@ def fetch_latest_mom(players: list[dict], prev_match: dict | None) -> dict | Non
     return None
 
 
-def main
+def main() -> None:
+    jst = timezone(timedelta(hours=9))
+    now_str = datetime.now(jst).strftime("%Y/%m/%d %H:%M JST")
+
+    data = {}
+    if JSON_PATH.exists():
+        try:
+            data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+    if not isinstance(data, dict):
+        data = {}
+
+    data.setdefault("meta", {})
+    data["meta"]["season"] = "2026/27"
+    status_notes = []
+
+    try:
+        fetched_standings = fetch_j3_standings()
+        if len(fetched_standings) >= 10:
+            data["standings"] = fetched_standings
+            status_notes.append(f"順位表({len(fetched_standings)}クラブ)")
+    except Exception as exc:
+        status_notes.append("順位表エラー")
+        print("Standings fetch error:", exc)
+
+    try:
+        results, upcoming = fetch_j3_matches_from_club_site()
+        if results or upcoming:
+            if results:
+                results_desc = list(reversed(results))
+                data["results"] = results_desc
+                data["prevMatch"] = results_desc[0]
+                data["meta"]["roundLabel"] = f"J3 {results_desc[0]['sec']}終了時点"
+            if upcoming:
+                data["upcoming"] = upcoming
+                data["nextMatch"] = upcoming[0]
+            status_notes.append(f"J3(完了{len(results)}・予定{len(upcoming)})")
+    except Exception as exc:
+        status_notes.append("J3日程エラー")
+        print("Schedule fetch error:", exc)
+
+    try:
+        players = fetch_nara_top_team_players()
+        if len(players) >= 10:
+            players = merge_jleague_stats(players)
+            data["players"] = players
+            status_notes.append(f"選手({len(players)}名)")
+        else:
+            status_notes.append(f"選手要確認({len(players)}名)")
+    except Exception as exc:
+        status_notes.append("選手取得エラー")
+        print("Players fetch error:", exc)
+
+    if (
+        isinstance(data.get("manOfTheMatch"), dict)
+        and data["manOfTheMatch"].get("name") == "選手名"
+    ):
+        data["manOfTheMatch"] = None
+
+    try:
+        mom = fetch_latest_mom(data.get("players", []), data.get("prevMatch"))
+        if mom:
+            data["manOfTheMatch"] = mom
+            status_notes.append("MOM更新")
+    except Exception as exc:
+        print("MOM update error:", exc)
+
+    joined_notes = " / ".join(status_notes) if status_notes else "前回データ維持"
+    data["meta"]["source"] = f"自動更新: {joined_notes}（{now_str}）"
+
+    JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
+    JSON_PATH.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+if __name__ == "__main__":
+    main()
