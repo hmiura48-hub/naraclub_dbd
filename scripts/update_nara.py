@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 from bs4 import BeautifulSoup
 
 STANDINGS_URL = "https://www.jleague.jp/j3/standings/"
+JLEAGUE_NARA_DAY_URL = "https://www.jleague.jp/club/nara/day/"
 NARA_SCHEDULE_URL = (
     "https://naraclub.jp/schedule-results/2026-27%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3"
 )
@@ -19,10 +20,11 @@ FOOTBALL_LAB_URLS = [
     "https://www.football-lab.jp/nara/stats/",
     "https://www.football-lab.jp/nara/",
 ]
-SPONAVI_NARA_SCHEDULE_URL = (
-    "https://soccer.yahoo.co.jp/jleague/category/j3/teams/30985/schedule"
-)
-SPONAVI_J3_TOP_URL = "https://soccer.yahoo.co.jp/jleague/category/j3"
+SPONAVI_JLEAGUE_URLS = [
+    "https://sports.yahoo.co.jp/soccer/jleague/j3/schedule/",
+    "https://sports.yahoo.co.jp/soccer/jleague/",
+    "https://soccer.yahoo.co.jp/jleague/category/j3",
+]
 NARA_NEWS_URL = "https://naraclub.jp/archives/category/info"
 NARA_YT_VIDEOS_URL = "https://www.youtube.com/@naraclubtv/videos"
 DEFAULT_LATEST_HIGHLIGHT_ID = "4sRWC1kYAn8"
@@ -57,6 +59,14 @@ def fetch_html(url: str) -> str:
             except UnicodeDecodeError:
                 continue
         return raw.decode("utf-8", errors="replace")
+
+
+def is_valid_page_html(html: str) -> bool:
+    if not html or len(html) < 500:
+        return False
+    if "指定されたページは存在しません" in html or "404 Not Found" in html:
+        return False
+    return True
 
 
 def to_int(text: str, default: int = 0) -> int:
@@ -601,15 +611,73 @@ def fetch_team_news_topics(limit: int = 5) -> list[dict]:
     return items
 
 
-def fetch_sponavi_live_and_topics(
-    now_jst: datetime, next_match: dict | None
-) -> tuple[dict | None, dict]:
+def find_valid_sponavi_game(now_jst: datetime) -> tuple[str | None, str | None]:
+    """スポナビの有効なページから本日の奈良クラブ試合URLを探し、実在確認して返す"""
     today_yyyymmdd = now_jst.strftime("%Y%m%d")
     today_slash = f"{now_jst.month}/{now_jst.day}"
     today_kanji = f"{now_jst.month}月{now_jst.day}日"
 
-    game_id: str | None = None
-    game_url: str | None = None
+    for list_url in SPONAVI_JLEAGUE_URLS:
+        try:
+            html = fetch_html(list_url)
+            if not is_valid_page_html(html):
+                continue
+            soup = BeautifulSoup(html, "html.parser")
+            for a in soup.select("a[href*='/game/']"):
+                href = a.get("href") or ""
+                m_gid = re.search(r"/game/(\d{8,12})", href)
+                if not m_gid:
+                    continue
+                gid = m_gid.group(1)
+                row = a.find_parent(["tr", "li", "div"])
+                row_txt = unicodedata.normalize(
+                    "NFKC", row.get_text(" ", strip=True) if row else a.get_text(" ", strip=True)
+                )
+                if "奈良" in row_txt and (
+                    gid.startswith(today_yyyymmdd)
+                    or today_slash in row_txt
+                    or today_kanji in row_txt
+                ):
+                    cand_url = urljoin(list_url, href).split("?")[0]
+                    cand_html = fetch_html(cand_url)
+                    if is_valid_page_html(cand_html):
+                        return cand_url, cand_html
+        except Exception as exc:
+            print(f"Sponavi search error ({list_url}):", exc)
+    return None, None
+
+
+def find_valid_jleague_match(now_jst: datetime) -> tuple[str | None, str | None]:
+    """Jリーグ公式の奈良クラブ日程ページから本日の試合詳細URL（/match/j3/...）を取得"""
+    today_slash = f"{now_jst.month}/{now_jst.day}"
+    today_kanji = f"{now_jst.month}月{now_jst.day}日"
+    try:
+        html = fetch_html(JLEAGUE_NARA_DAY_URL)
+        if not is_valid_page_html(html):
+            return None, None
+        soup = BeautifulSoup(html, "html.parser")
+        for a in soup.select("a[href*='/match/']"):
+            href = a.get("href") or ""
+            row = a.find_parent(["tr", "li", "div", "section"])
+            row_txt = unicodedata.normalize(
+                "NFKC", row.get_text(" ", strip=True) if row else a.get_text(" ", strip=True)
+            )
+            if today_slash in row_txt or today_kanji in row_txt:
+                cand_url = urljoin(JLEAGUE_NARA_DAY_URL, href).split("#")[0]
+                cand_html = fetch_html(cand_url)
+                if is_valid_page_html(cand_html):
+                    return cand_url, cand_html
+    except Exception as exc:
+        print("J.League match page search error:", exc)
+    return None, None
+
+
+def fetch_sponavi_live_and_topics(
+    now_jst: datetime, next_match: dict | None
+) -> tuple[dict | None, dict]:
+    today_slash = f"{now_jst.month}/{now_jst.day}"
+    today_kanji = f"{now_jst.month}月{now_jst.day}日"
+
     sec_label = next_match.get("sec", "") if isinstance(next_match, dict) else ""
     home_name = next_match.get("home", "奈良クラブ") if isinstance(next_match, dict) else "奈良クラブ"
     away_name = next_match.get("away", "") if isinstance(next_match, dict) else ""
@@ -621,37 +689,11 @@ def fetch_sponavi_live_and_topics(
         if m_ko:
             ko_time = m_ko.group(1)
 
-    # 1. スポナビ（クエリパラメータなしの正規URL）から本日の試合IDを検索
-    for list_url in [SPONAVI_NARA_SCHEDULE_URL, SPONAVI_J3_TOP_URL]:
-        try:
-            sched_html = fetch_html(list_url)
-            soup = BeautifulSoup(sched_html, "html.parser")
-            for a in soup.select("a[href*='/game/']"):
-                href = a.get("href") or ""
-                m_gid = re.search(r"/game/(\d{10})", href)
-                if not m_gid:
-                    continue
-                gid = m_gid.group(1)
-                row = a.find_parent(["tr", "li", "div"])
-                row_txt = unicodedata.normalize(
-                    "NFKC", row.get_text(" ", strip=True) if row else a.get_text(" ", strip=True)
-                )
-                is_nara_row = ("奈良" in row_txt) or (list_url == SPONAVI_NARA_SCHEDULE_URL)
-                is_today_row = (
-                    gid.startswith(today_yyyymmdd)
-                    or today_slash in row_txt
-                    or today_kanji in row_txt
-                )
-                if is_nara_row and is_today_row:
-                    game_id = gid
-                    game_url = f"https://soccer.yahoo.co.jp/jleague/category/j3/game/{gid}"
-                    break
-            if game_id:
-                break
-        except Exception as exc:
-            print(f"Sponavi schedule fetch error ({list_url}):", exc)
+    # スポナビとJリーグ公式の両方から実在する当日の試合ページを探す
+    sponavi_url, sponavi_html = find_valid_sponavi_game(now_jst)
+    jleague_url, jleague_html = find_valid_jleague_match(now_jst)
 
-    is_match_day = bool(game_id) or (
+    is_match_day = bool(sponavi_url or jleague_url) or (
         isinstance(next_match, dict)
         and (
             today_slash in next_match.get("date", "")
@@ -668,6 +710,10 @@ def fetch_sponavi_live_and_topics(
             "items": news_items,
         }
 
+    # 有効なリンク先（実在ページのみ使用。未公開時は確実に開けるJリーグ公式奈良日程へ）
+    valid_link_url = sponavi_url or jleague_url or JLEAGUE_NARA_DAY_URL
+    source_html = sponavi_html or jleague_html
+
     status_text = "試合前"
     state = "pre"
     hs_val: int | None = None
@@ -675,123 +721,137 @@ def fetch_sponavi_live_and_topics(
     preview_items: list[dict] = []
     event_items: list[dict] = []
 
-    if game_id and game_url:
-        try:
-            g_html = fetch_html(game_url)
-            g_soup = BeautifulSoup(g_html, "html.parser")
-            g_text = unicodedata.normalize("NFKC", g_soup.get_text("\n", strip=True))
-            g_lines = [re.sub(r"\s+", " ", ln).strip() for ln in g_text.splitlines() if ln.strip()]
+    if source_html:
+        soup = BeautifulSoup(source_html, "html.parser")
+        full_text = unicodedata.normalize("NFKC", soup.get_text("\n", strip=True))
+        lines = [re.sub(r"\s+", " ", ln).strip() for ln in full_text.splitlines() if ln.strip()]
 
-            title_tag = g_soup.find("title")
-            if title_tag:
-                t_str = unicodedata.normalize("NFKC", title_tag.get_text(" ", strip=True))
-                m_card = re.search(r"(第\d+節)\s+([^\s]+)\s*vs\.?\s*([^\s\-]+)", t_str)
-                if m_card:
-                    sec_label = m_card.group(1)
-                    home_name = m_card.group(2)
-                    away_name = m_card.group(3)
+        # 経過時間・ステータス検出（前半◯分 / 後半AT◯分 / ハーフタイム / 試合終了）
+        for ln in lines[:120]:
+            if re.fullmatch(
+                r"(?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|HT|試合終了|FT|試合前|キックオフ前",
+                ln,
+            ):
+                status_text = ln
+                break
+            m_time = re.search(r"((?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|試合終了)", ln)
+            if m_time and len(ln) <= 22:
+                status_text = m_time.group(1)
+                break
 
-            for ln in g_lines[:80]:
-                if re.fullmatch(
-                    r"(?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|HT|試合終了|FT|試合前|キックオフ前",
-                    ln,
-                ):
-                    status_text = ln
-                    break
-                m_time = re.search(r"((?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|試合終了)", ln)
-                if m_time and len(ln) <= 20:
-                    status_text = m_time.group(1)
-                    break
+        if "試合終了" in status_text or status_text == "FT":
+            state = "finished"
+        elif any(k in status_text for k in ["前半", "後半", "ハーフタイム", "HT"]):
+            state = "live"
+        else:
+            state = "pre"
 
-            if "試合終了" in status_text or status_text == "FT":
-                state = "finished"
-            elif any(k in status_text for k in ["前半", "後半", "ハーフタイム", "HT"]):
-                state = "live"
-            else:
-                state = "pre"
-
-            if state in ("live", "finished"):
-                for i, ln in enumerate(g_lines[:80]):
-                    if re.fullmatch(r"\d{1,2}", ln) and i + 2 < len(g_lines):
-                        if g_lines[i + 1] in {"-", "ー", "対"} and re.fullmatch(
-                            r"\d{1,2}", g_lines[i + 2]
-                        ):
-                            hs_val = int(ln)
-                            as_val = int(g_lines[i + 2])
-                            break
-
-            for i, ln in enumerate(g_lines):
-                if "見どころ" in ln and len(ln) <= 15:
-                    for nxt in g_lines[i + 1 : i + 6]:
-                        if len(nxt) >= 25 and not any(
-                            ng in nxt for ng in ["ログイン", "プライバシー", "利用規約", "Yahoo!"]
-                        ):
-                            preview_items.append(
-                                {
-                                    "badge": "見どころ",
-                                    "text": nxt,
-                                    "url": game_url,
-                                }
-                            )
-                            if len(preview_items) >= 2:
-                                break
-                    break
-        except Exception as exc:
-            print("Sponavi game main fetch error:", exc)
-
-        text_url = f"https://soccer.yahoo.co.jp/jleague/category/j3/game/{game_id}/text"
-        try:
-            t_html = fetch_html(text_url)
-            t_soup = BeautifulSoup(t_html, "html.parser")
-            t_text = unicodedata.normalize("NFKC", t_soup.get_text("\n", strip=True))
-            t_lines = [re.sub(r"\s+", " ", ln).strip() for ln in t_text.splitlines() if ln.strip()]
-
-            current_min = ""
-            for i, ln in enumerate(t_lines):
-                m_min = re.fullmatch(r"((?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|試合終了)", ln)
-                if m_min:
-                    if not current_min:
-                        current_min = m_min.group(1)
-                    min_label = m_min.group(1)
-                    body = t_lines[i + 1] if i + 1 < len(t_lines) else ""
-                    if body and any(
-                        kw in body
-                        for kw in [
-                            "交代",
-                            "IN",
-                            "OUT",
-                            "警告",
-                            "イエロー",
-                            "レッド",
-                            "退場",
-                            "ゴール",
-                            "得点",
-                            "キックオフ",
-                            "終了",
-                        ]
+        # 試合中・終了後のスコア抽出
+        if state in ("live", "finished"):
+            for i, ln in enumerate(lines[:100]):
+                if re.fullmatch(r"\d{1,2}", ln) and i + 2 < len(lines):
+                    if lines[i + 1] in {"-", "ー", "対"} and re.fullmatch(
+                        r"\d{1,2}", lines[i + 2]
                     ):
-                        badge = "速報"
-                        if "交代" in body or "IN" in body:
-                            badge = "選手交代"
-                        elif any(w in body for w in ["警告", "イエロー", "レッド", "退場"]):
-                            badge = "警告・カード"
-                        elif "ゴール" in body or "得点" in body:
-                            badge = "GOAL"
-                        event_items.append(
+                        hs_val = int(ln)
+                        as_val = int(lines[i + 2])
+                        break
+
+        # 試合前の「見どころ」抽出
+        for i, ln in enumerate(lines):
+            if ("見どころ" in ln or "プレビュー" in ln) and len(ln) <= 18:
+                for nxt in lines[i + 1 : i + 6]:
+                    if len(nxt) >= 24 and not any(
+                        ng in nxt
+                        for ng in ["ログイン", "プライバシー", "利用規約", "Yahoo!", "Copyright"]
+                    ):
+                        preview_items.append(
                             {
-                                "badge": f"{min_label} {badge}",
-                                "text": body,
-                                "url": text_url,
+                                "badge": "見どころ",
+                                "text": nxt,
+                                "url": valid_link_url,
                             }
                         )
+                        if len(preview_items) >= 2:
+                            break
+                break
 
-            if current_min and state == "pre":
-                status_text = current_min
-                state = "finished" if "試合終了" in current_min else "live"
+        # 経過タイムライン・交代・警告・得点の抽出
+        for i, ln in enumerate(lines):
+            m_min = re.fullmatch(r"((?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|試合終了|\d{1,3}'?)", ln)
+            if m_min and i + 1 < len(lines):
+                min_label = m_min.group(1)
+                body = lines[i + 1]
+                if any(
+                    kw in body
+                    for kw in [
+                        "交代",
+                        "IN",
+                        "OUT",
+                        "警告",
+                        "イエロー",
+                        "レッド",
+                        "退場",
+                        "ゴール",
+                        "得点",
+                    ]
+                ):
+                    badge = "速報"
+                    if "交代" in body or "IN" in body:
+                        badge = "選手交代"
+                    elif any(w in body for w in ["警告", "イエロー", "レッド", "退場"]):
+                        badge = "警告・カード"
+                    elif "ゴール" in body or "得点" in body:
+                        badge = "GOAL"
+                    event_items.append(
+                        {
+                            "badge": f"{min_label} {badge}",
+                            "text": body,
+                            "url": valid_link_url,
+                        }
+                    )
+
+    # スポナビのテキスト速報サブページ（/text）も実在すれば追加取得
+    if sponavi_url:
+        text_url = sponavi_url.rstrip("/") + "/text"
+        try:
+            t_html = fetch_html(text_url)
+            if is_valid_page_html(t_html):
+                t_soup = BeautifulSoup(t_html, "html.parser")
+                t_lines = [
+                    re.sub(r"\s+", " ", ln).strip()
+                    for ln in unicodedata.normalize("NFKC", t_soup.get_text("\n", strip=True)).splitlines()
+                    if ln.strip()
+                ]
+                for i, ln in enumerate(t_lines):
+                    m_min = re.fullmatch(r"((?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|試合終了)", ln)
+                    if m_min and i + 1 < len(t_lines):
+                        if state == "pre":
+                            status_text = m_min.group(1)
+                            state = "finished" if "試合終了" in status_text else "live"
+                        body = t_lines[i + 1]
+                        if any(
+                            kw in body
+                            for kw in ["交代", "IN", "OUT", "警告", "イエロー", "レッド", "退場", "ゴール", "得点"]
+                        ):
+                            badge = (
+                                "選手交代"
+                                if ("交代" in body or "IN" in body)
+                                else (
+                                    "警告・カード"
+                                    if any(w in body for w in ["警告", "イエロー", "レッド", "退場"])
+                                    else "GOAL"
+                                )
+                            )
+                            event_items.append(
+                                {
+                                    "badge": f"{m_min.group(1)} {badge}",
+                                    "text": body,
+                                    "url": text_url,
+                                }
+                            )
         except Exception as exc:
-            print("Sponavi text live fetch error:", exc)
-
-    fallback_url = game_url or SPONAVI_NARA_SCHEDULE_URL
+            print("Sponavi text page error:", exc)
 
     live_match = {
         "isMatchDay": True,
@@ -806,7 +866,7 @@ def fetch_sponavi_live_and_topics(
         "hs": hs_val,
         "as": as_val,
         "venue": venue_name,
-        "url": fallback_url,
+        "url": valid_link_url,
     }
 
     if state in ("live", "finished") and event_items:
@@ -825,8 +885,8 @@ def fetch_sponavi_live_and_topics(
             or [
                 {
                     "badge": "MATCH DAY",
-                    "text": f"本日は{sec_label} {home_name} vs {away_name}の試合開催日です。キックオフ後はここに選手交代・警告などの速報が表示されます。",
-                    "url": fallback_url,
+                    "text": f"本日は{sec_label} {home_name} vs {away_name}の試合開催日です。キックオフ後はここに選手交代・警告・得点の速報が表示されます。",
+                    "url": valid_link_url,
                 }
             ],
         }
