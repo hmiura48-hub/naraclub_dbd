@@ -1,5 +1,6 @@
 import json
 import re
+import unicodedata
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -26,12 +27,12 @@ def clean_club_name(raw_club: str) -> str:
     if len(parts) >= 2:
         first = parts[0]
         rest = " ".join(parts[1:])
-        if rest in first or first in rest:
-            return first
 
-    m = re.match(r"^(.+?(?:FC|SC|AC|CF|united|United))\s+\S+$", text)
-    if m:
-        return m.group(1)
+        first_n = unicodedata.normalize("NFKC", first).lower()
+        rest_n = unicodedata.normalize("NFKC", rest).lower()
+
+        if rest_n == first_n or rest_n in first_n:
+            return first
 
     return text
 
