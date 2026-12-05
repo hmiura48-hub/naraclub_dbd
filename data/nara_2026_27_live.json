@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映 / 速報(試合前（14:00 KO）)（2026/12/06 05:45 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映 / 速報(試合前（14:00 KO）)（2026/12/06 06:32 JST）"
   },
   "liveMatch": {
     "isMatchDay": true,
@@ -15,7 +15,7 @@
     "hs": null,
     "as": null,
     "venue": "ロートF",
-    "url": "https://www.jleague.jp/club/nara/day/"
+    "url": "https://soccer.yahoo.co.jp/jleague/game/2026120610"
   },
   "prevMatch": {
     "sec": "第20節",
@@ -819,7 +819,7 @@
       {
         "badge": "MATCH DAY",
         "text": "本日は第21節 奈良クラブ vs FC大阪の試合開催日です。キックオフ後はここに選手交代・警告・得点の速報が表示されます。",
-        "url": "https://www.jleague.jp/club/nara/day/"
+        "url": "https://soccer.yahoo.co.jp/jleague/game/2026120610"
       }
     ]
   }
