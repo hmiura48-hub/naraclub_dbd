@@ -362,8 +362,9 @@ def fetch_nara_top_team_players() -> list[dict]:
     return sorted(players, key=lambda x: x["num"])
 
 
-def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, int, int, int]]:
-    breakdown: dict[str, tuple[int, int, int, int]] = {}
+def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, int, int]]:
+    """Football LAB の選手スタッツ表から（出場・先発・途中）の3項目のみを抽出"""
+    breakdown: dict[str, tuple[int, int, int]] = {}
     for url in FOOTBALL_LAB_URLS:
         try:
             html = fetch_html(url)
@@ -373,7 +374,7 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
                     unicodedata.normalize("NFKC", th.get_text(" ", strip=True)).strip()
                     for th in table.find_all("th")
                 ]
-                idx_apps = idx_starts = idx_subs = idx_goals = None
+                idx_apps = idx_starts = idx_subs = None
                 for i, h in enumerate(headers):
                     if ("出場" in h or "試合" in h) and idx_apps is None:
                         idx_apps = i
@@ -381,8 +382,6 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
                         idx_starts = i
                     elif ("途中" in h or "交代" in h) and idx_subs is None:
                         idx_subs = i
-                    elif ("得点" in h or "ゴール" in h) and idx_goals is None:
-                        idx_goals = i
 
                 for tr in table.find_all("tr"):
                     cells = [
@@ -413,14 +412,9 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
                             if idx_subs is not None and idx_subs < len(cells)
                             else max(0, apps - starts)
                         )
-                        goals = (
-                            to_int(cells[idx_goals])
-                            if idx_goals is not None and idx_goals < len(cells)
-                            else matched["goals"]
-                        )
                         if apps > 0 and starts <= apps:
                             subs = max(0, apps - starts)
-                        breakdown[normalize_name(matched["name"])] = (apps, starts, subs, goals)
+                        breakdown[normalize_name(matched["name"])] = (apps, starts, subs)
 
             if len(breakdown) >= 5:
                 return breakdown
@@ -432,6 +426,10 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
 def merge_jleague_stats(
     players: list[dict], existing_players: list[dict] | None = None
 ) -> list[dict]:
+    """
+    ・出場 / 先発 / 途中：Football LAB から取得（取れない場合はJリーグ公式の出場数＋既存内訳）
+    ・得点（goals）：Jリーグ公式選手一覧ページの正確な得点数を優先して反映
+    """
     existing_by_key: dict[str, dict] = {}
     if existing_players:
         for ep in existing_players:
@@ -440,10 +438,10 @@ def merge_jleague_stats(
 
     breakdown = fetch_football_lab_breakdown(players)
 
+    jleague_apps_goals: dict[str, tuple[int, int]] = {}
     try:
         html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
         soup = BeautifulSoup(html, "html.parser")
-        stats_by_norm_name: dict[str, tuple[int, int]] = {}
 
         for tr in soup.select("table tr"):
             cells = [
@@ -483,39 +481,47 @@ def merge_jleague_stats(
             else:
                 continue
 
-            stats_by_norm_name[key] = (apps, goals)
-
-        for p in players:
-            key = normalize_name(p["name"])
-            prev_ep = existing_by_key.get(key)
-
-            if key in breakdown:
-                apps, starts, subs, goals = breakdown[key]
-                p["apps"] = apps
-                p["starts"] = starts
-                p["subs"] = subs
-                p["goals"] = goals
-            elif key in stats_by_norm_name:
-                apps, goals = stats_by_norm_name[key]
-                p["apps"] = apps
-                p["goals"] = goals
-                if (
-                    prev_ep
-                    and to_int(str(prev_ep.get("apps", 0))) == apps
-                    and to_int(str(prev_ep.get("subs", 0))) > 0
-                ):
-                    p["starts"] = to_int(str(prev_ep.get("starts", apps)), apps)
-                    p["subs"] = to_int(str(prev_ep.get("subs", 0)), 0)
-                else:
-                    p["starts"] = apps
-                    p["subs"] = 0
-            elif prev_ep:
-                p["apps"] = to_int(str(prev_ep.get("apps", 0)), 0)
-                p["starts"] = to_int(str(prev_ep.get("starts", 0)), 0)
-                p["subs"] = to_int(str(prev_ep.get("subs", 0)), 0)
-                p["goals"] = to_int(str(prev_ep.get("goals", 0)), 0)
+            jleague_apps_goals[key] = (apps, goals)
     except Exception as exc:
-        print("Stats merge error:", exc)
+        print("J.League stats fetch error:", exc)
+
+    for p in players:
+        key = normalize_name(p["name"])
+        prev_ep = existing_by_key.get(key)
+
+        # 1. 出場・先発・途中の決定
+        if key in breakdown:
+            apps, starts, subs = breakdown[key]
+            p["apps"] = apps
+            p["starts"] = starts
+            p["subs"] = subs
+        elif key in jleague_apps_goals:
+            apps, _ = jleague_apps_goals[key]
+            p["apps"] = apps
+            if (
+                prev_ep
+                and to_int(str(prev_ep.get("apps", 0))) == apps
+                and to_int(str(prev_ep.get("subs", 0))) > 0
+            ):
+                p["starts"] = to_int(str(prev_ep.get("starts", apps)), apps)
+                p["subs"] = to_int(str(prev_ep.get("subs", 0)), 0)
+            else:
+                p["starts"] = apps
+                p["subs"] = 0
+        elif prev_ep:
+            p["apps"] = to_int(str(prev_ep.get("apps", 0)), 0)
+            p["starts"] = to_int(str(prev_ep.get("starts", 0)), 0)
+            p["subs"] = to_int(str(prev_ep.get("subs", 0)), 0)
+
+        # 2. 得点数の決定（必ずJリーグ公式の得点数を使い、異常値を防ぐ）
+        if key in jleague_apps_goals:
+            _, goals = jleague_apps_goals[key]
+            p["goals"] = goals
+        elif prev_ep:
+            prev_g = to_int(str(prev_ep.get("goals", 0)), 0)
+            p["goals"] = prev_g if 0 <= prev_g <= 50 else 0
+        else:
+            p["goals"] = 0
 
     return players
 
@@ -558,7 +564,6 @@ def fetch_latest_mom(players: list[dict], prev_match: dict | None) -> dict | Non
 
 
 def fetch_team_news_topics(limit: int = 5) -> list[dict]:
-    """試合がない日のTOPICS用：奈良クラブ公式ニュース一覧から最新情報を取得"""
     items: list[dict] = []
     seen_titles: set[str] = set()
     try:
@@ -574,11 +579,15 @@ def fetch_team_news_topics(limit: int = 5) -> list[dict]:
             if not raw or len(raw) < 8:
                 continue
 
-            # 日付とタイトルの分離（例: 2026.12.05 ...）
             m_date = re.search(r"(20\d{2}[./-]\d{1,2}[./-]\d{1,2})", raw)
             date_str = m_date.group(1) if m_date else ""
             title = re.sub(r"20\d{2}[./-]\d{1,2}[./-]\d{1,2}", "", raw)
-            title = re.sub(r"^(?:INFO|NEWS|TICKET|GOODS|EVENT|TEAM|お知らせ)\s*", "", title, flags=re.IGNORECASE)
+            title = re.sub(
+                r"^(?:INFO|NEWS|TICKET|GOODS|EVENT|TEAM|お知らせ)\s*",
+                "",
+                title,
+                flags=re.IGNORECASE,
+            )
             title = re.sub(r"\s+", " ", title).strip()
 
             if len(title) < 6 or title in seen_titles:
@@ -598,11 +607,9 @@ def fetch_team_news_topics(limit: int = 5) -> list[dict]:
     return items
 
 
-def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) -> tuple[dict | None, dict]:
-    """
-    試合開催日はスポナビ速報（前半◯分・AT◯分・スコア・見どころ・交代・警告）を取得し、
-    非開催日はチーム最新ニュースをTOPICSとして返す
-    """
+def fetch_sponavi_live_and_topics(
+    now_jst: datetime, next_match: dict | None
+) -> tuple[dict | None, dict]:
     today_yyyymmdd = now_jst.strftime("%Y%m%d")
     today_slash = f"{now_jst.month}/{now_jst.day}"
     today_kanji = f"{now_jst.month}月{now_jst.day}日"
@@ -620,7 +627,6 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
         if m_ko:
             ko_time = m_ko.group(1)
 
-    # 1. スポナビ奈良クラブ日程から本日の試合IDを検索
     try:
         sched_html = fetch_html(SPONAVI_NARA_SCHEDULE_URL)
         soup = BeautifulSoup(sched_html, "html.parser")
@@ -641,10 +647,12 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
     except Exception as exc:
         print("Sponavi schedule fetch error:", exc)
 
-    # 日程テキスト上も今日が試合日か判定
     is_match_day = bool(game_id) or (
         isinstance(next_match, dict)
-        and (today_slash in next_match.get("date", "") or today_kanji in next_match.get("date", ""))
+        and (
+            today_slash in next_match.get("date", "")
+            or today_kanji in next_match.get("date", "")
+        )
     )
 
     if not is_match_day:
@@ -656,23 +664,20 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
             "items": news_items,
         }
 
-    # 2. 試合開催日：スポナビ試合トップ（スコア・経過時間・見どころ）＆テキスト速報（交代・警告）を取得
     status_text = "試合前"
-    state = "pre"  # pre / live / finished
+    state = "pre"
     hs_val: int | None = None
     as_val: int | None = None
     preview_items: list[dict] = []
     event_items: list[dict] = []
 
     if game_id:
-        # 2-a. 試合トップページから経過時間（前半◯分・後半AT◯分など）と見どころを取得
         try:
             g_html = fetch_html(game_url)
             g_soup = BeautifulSoup(g_html, "html.parser")
             g_text = unicodedata.normalize("NFKC", g_soup.get_text("\n", strip=True))
             g_lines = [re.sub(r"\s+", " ", ln).strip() for ln in g_text.splitlines() if ln.strip()]
 
-            # 対戦カード・節・スタジアムの補完
             title_tag = g_soup.find("title")
             if title_tag:
                 t_str = unicodedata.normalize("NFKC", title_tag.get_text(" ", strip=True))
@@ -682,7 +687,6 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
                     home_name = m_card.group(2)
                     away_name = m_card.group(3)
 
-            # 経過時間・試合ステータス（前半◯分 / 後半◯分 / 前半AT◯分 / 後半AT◯分 / ハーフタイム / 試合終了）
             for ln in g_lines[:80]:
                 if re.fullmatch(
                     r"(?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|HT|試合終了|FT|試合前|キックオフ前",
@@ -702,16 +706,16 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
             else:
                 state = "pre"
 
-            # スコア取得（試合中・終了時）
             if state in ("live", "finished"):
                 for i, ln in enumerate(g_lines[:80]):
                     if re.fullmatch(r"\d{1,2}", ln) and i + 2 < len(g_lines):
-                        if g_lines[i + 1] in {"-", "ー", "対"} and re.fullmatch(r"\d{1,2}", g_lines[i + 2]):
+                        if g_lines[i + 1] in {"-", "ー", "対"} and re.fullmatch(
+                            r"\d{1,2}", g_lines[i + 2]
+                        ):
                             hs_val = int(ln)
                             as_val = int(g_lines[i + 2])
                             break
 
-            # 「見どころ」セクション抽出
             for i, ln in enumerate(g_lines):
                 if "見どころ" in ln and len(ln) <= 15:
                     for nxt in g_lines[i + 1 : i + 6]:
@@ -731,7 +735,6 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
         except Exception as exc:
             print("Sponavi game main fetch error:", exc)
 
-        # 2-b. テキスト速報ページ（/text）から最新の経過時間・選手交代・警告・得点を抽出
         text_url = f"https://soccer.yahoo.co.jp/jleague/category/j3/game/{game_id}/text?gk=68"
         try:
             t_html = fetch_html(text_url)
@@ -749,7 +752,19 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
                     body = t_lines[i + 1] if i + 1 < len(t_lines) else ""
                     if body and any(
                         kw in body
-                        for kw in ["交代", "IN", "OUT", "警告", "イエロー", "レッド", "退場", "ゴール", "得点", "キックオフ", "終了"]
+                        for kw in [
+                            "交代",
+                            "IN",
+                            "OUT",
+                            "警告",
+                            "イエロー",
+                            "レッド",
+                            "退場",
+                            "ゴール",
+                            "得点",
+                            "キックオフ",
+                            "終了",
+                        ]
                     ):
                         badge = "速報"
                         if "交代" in body or "IN" in body:
@@ -775,7 +790,9 @@ def fetch_sponavi_live_and_topics(now_jst: datetime, next_match: dict | None) ->
     live_match = {
         "isMatchDay": True,
         "state": state,
-        "statusText": status_text if status_text != "試合前" or not ko_time else f"試合前（{ko_time} KO）",
+        "statusText": status_text
+        if status_text != "試合前" or not ko_time
+        else f"試合前（{ko_time} KO）",
         "sec": sec_label,
         "date": f"{now_jst.month}月{now_jst.day}日 {ko_time}".strip(),
         "home": home_name,
@@ -948,7 +965,6 @@ def main() -> None:
     except Exception as exc:
         print("Highlight update error:", exc)
 
-    # 6. 試合開催日のスポナビ速報＆TOPICS（見どころ / 交代・警告 / チームニュース）の更新
     try:
         live_match, topics = fetch_sponavi_live_and_topics(now_dt, data.get("nextMatch"))
         data["liveMatch"] = live_match
