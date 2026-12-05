@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名)（2026/12/06 00:25 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映（2026/12/06 00:36 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -12,7 +12,8 @@
     "away": "奈良クラブ",
     "hs": 1,
     "as": 0,
-    "venue": "GIKENスタジアム"
+    "venue": "GIKENスタジアム",
+    "highlightYoutubeId": "4sRWC1kYAn8"
   },
   "manOfTheMatch": null,
   "nextMatch": {
@@ -620,7 +621,8 @@
       "away": "奈良クラブ",
       "hs": 1,
       "as": 0,
-      "venue": "GIKENスタジアム"
+      "venue": "GIKENスタジアム",
+      "highlightYoutubeId": "4sRWC1kYAn8"
     },
     {
       "sec": "第19節",
@@ -793,5 +795,8 @@
       "as": 1,
       "venue": "ニンスタ"
     }
-  ]
+  ],
+  "highlight": {
+    "youtubeId": "4sRWC1kYAn8"
+  }
 }
