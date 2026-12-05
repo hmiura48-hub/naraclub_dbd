@@ -7,11 +7,10 @@ from urllib.request import Request, urlopen
 from bs4 import BeautifulSoup
 
 STANDINGS_URL = "https://www.jleague.jp/j3/standings/"
+JLEAGUE_NARA_PLAYER_URL = "https://www.jleague.jp/club/nara/player/"
 NARA_SCHEDULE_URL = (
     "https://naraclub.jp/schedule-results/2026-27%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3"
 )
-SPONAVI_TEAM_URL = "https://soccer.yahoo.co.jp/jleague/team/30985"
-SPONAVI_PLAYER_URL = "https://soccer.yahoo.co.jp/jleague/team/30985/player"
 NARA_PLAYER_URL = "https://naraclub.jp/player"
 NARA_NEWS_URL = "https://naraclub.jp/archives/category/info"
 JSON_PATH = Path("data/nara_2026_27_live.json")
@@ -61,6 +60,8 @@ def clean_club_name(raw_club: str) -> str:
 
 def clean_date_text(raw_date: str, raw_ko: str) -> str:
     d = re.sub(r"\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}", "", raw_date or "")
+    # "14:00:53" のような秒付き時刻を除去
+    d = re.sub(r"\b\d{1,2}:\d{2}:\d{2}\b", "", d)
     d = re.sub(r"\s+", " ", d).strip()
     ko = re.sub(r"\s+", " ", raw_ko or "").strip()
     if ko and ko not in d:
@@ -190,38 +191,32 @@ def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
     return results, upcoming
 
 
-def normalize_pos(pos_raw: str) -> str:
-    p = unicodedata.normalize("NFKC", pos_raw or "").upper().strip()
-    if "GK" in p or "ゴールキーパー" in p:
-        return "GK"
-    if "DF" in p or "ディフェンダー" in p:
-        return "DF"
-    if "MF" in p or "ミッドフィルダー" in p:
-        return "MF"
-    if "FW" in p or "フォワード" in p:
-        return "FW"
-    return "MF"
-
-
-def fetch_nara_roster_origins() -> dict[str, dict]:
-    """奈良クラブ公式選手一覧から背番号・ポジション・出身地を取得"""
+def fetch_nara_club_players() -> dict[str, dict]:
+    """奈良クラブ公式選手一覧から背番号・ポジション・選手名・出身地を取得"""
     roster = {}
     try:
         html = fetch_html(NARA_PLAYER_URL)
         soup = BeautifulSoup(html, "html.parser")
-        for a in soup.select("a[href*='/player/']"):
-            txt = unicodedata.normalize("NFKC", a.get_text(" ", strip=True))
-            m = re.search(r"(\d{1,2})\s+(GK|DF|MF|FW)\s+([^\d]+)", txt)
+        for el in soup.select("a[href*='/player/'], li, article, .player-item"):
+            txt = unicodedata.normalize("NFKC", el.get_text(" ", strip=True))
+            m = re.search(r"\b(\d{1,2})\s+(GK|DF|MF|FW)\s+([^\d/]+)", txt)
             if not m:
                 continue
             num = int(m.group(1))
-            pos = normalize_pos(m.group(2))
+            pos = m.group(2).upper()
             name = re.sub(r"\s+", " ", m.group(3)).strip()
+            if len(name) < 2 or len(name) > 20:
+                continue
+            origin_m = re.search(
+                r"((?:北海道|東京都|大阪府|京都府|[^\s]+?[県])|ブラジル|韓国|スペイン|タイ|アルゼンチン)",
+                txt,
+            )
+            origin = origin_m.group(1) if origin_m else ""
             roster[normalize_name(name)] = {
                 "num": num,
                 "pos": pos,
                 "name": name,
-                "origin": "",
+                "origin": origin,
             }
     except Exception as exc:
         print("Club roster fetch error:", exc)
@@ -229,65 +224,68 @@ def fetch_nara_roster_origins() -> dict[str, dict]:
 
 
 def fetch_players_and_stats() -> list[dict]:
-    """スポーツナビ選手成績テーブル＋クラブ公式選手情報を結合して返す"""
-    roster_map = fetch_nara_roster_origins()
+    """Jリーグ公式 奈良クラブ選手一覧テーブルから出場数・得点を取得"""
+    club_roster = fetch_nara_club_players()
     players_by_num: dict[int, dict] = {}
 
     try:
-        html = fetch_html(SPONAVI_PLAYER_URL)
+        html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
         soup = BeautifulSoup(html, "html.parser")
 
         for tr in soup.select("table tr"):
             cells = [td.get_text(" ", strip=True) for td in tr.find_all(["td", "th"])]
-            if len(cells) < 5:
+            if len(cells) < 4:
                 continue
 
-            row_norm = [unicodedata.normalize("NFKC", c).strip() for c in cells]
-            # 背番号・ポジション・選手名・出場・先発・途中・得点を含む行を解析
-            num_idx = -1
-            pos_val = ""
-            for idx, val in enumerate(row_norm[:4]):
-                if val.isdigit() and 1 <= int(val) <= 99 and num_idx == -1:
-                    num_idx = idx
-                elif val.upper() in {"GK", "DF", "MF", "FW"}:
-                    pos_val = val.upper()
+            norm_cells = [unicodedata.normalize("NFKC", c).strip() for c in cells]
 
-            if num_idx == -1 or not pos_val:
-                continue
-
-            num = int(row_norm[num_idx])
-            # 選手名セルを特定
+            # 背番号とポジションを含む行を検出
+            num = None
+            pos = None
             name = ""
-            for val in row_norm[:5]:
-                if not val.isdigit() and val.upper() not in {"GK", "DF", "MF", "FW"} and len(val) >= 2:
-                    name = re.sub(r"\s+", " ", val).strip()
-                    break
-            if not name:
+            stat_nums = []
+
+            for c in norm_cells:
+                if num is None and re.fullmatch(r"\d{1,2}", c):
+                    num = int(c)
+                elif pos is None and c.upper() in {"GK", "DF", "MF", "FW"}:
+                    pos = c.upper()
+                elif not name and not re.fullmatch(r"[-0-9./]+", c) and c.upper() not in {"GK", "DF", "MF", "FW"}:
+                    # 選手名セル（生年月日や身長体重より前に来る名前）
+                    cleaned_name = re.sub(r"\s+", " ", c).strip()
+                    if 2 <= len(cleaned_name) <= 20 and "背番号" not in cleaned_name and "選手" not in cleaned_name:
+                        name = cleaned_name
+                elif num is not None and pos is not None and re.fullmatch(r"\d{1,3}", c):
+                    stat_nums.append(int(c))
+
+            if num is None or pos is None or not name:
                 continue
 
-            # 数値列から出場・先発・途中・得点を抽出
-            nums = [to_int(v) for v in row_norm[4:] if re.fullmatch(r"[-0-9]+", v)]
-            apps = nums[0] if len(nums) >= 1 else 0
-            starts = nums[1] if len(nums) >= 2 else 0
-            subs = nums[2] if len(nums) >= 3 else max(0, apps - starts)
-            goals = nums[3] if len(nums) >= 4 else 0
+            # Jリーグ公式の選手一覧表は末尾付近に出場数・得点数が並ぶ
+            apps = stat_nums[-2] if len(stat_nums) >= 2 else (stat_nums[-1] if stat_nums else 0)
+            goals = stat_nums[-1] if len(stat_nums) >= 2 else 0
+            # 異常値（身長180など）が混ざった場合のガード
+            if apps > 60:
+                apps = 0
+            if goals > 50:
+                goals = 0
 
-            extra = roster_map.get(normalize_name(name), {})
+            extra = club_roster.get(normalize_name(name), {})
             players_by_num[num] = {
                 "num": num,
-                "pos": pos_val,
+                "pos": pos,
                 "name": name,
                 "origin": extra.get("origin", ""),
                 "apps": apps,
-                "starts": starts,
-                "subs": subs,
+                "starts": apps,
+                "subs": 0,
                 "goals": goals,
             }
     except Exception as exc:
-        print("Sponavi player stats fetch error:", exc)
+        print("J.League player fetch error:", exc)
 
-    # スポーツナビから取れなかった選手がいればクラブ公式一覧から補完
-    for info in roster_map.values():
+    # Jリーグ公式側が取れなかった場合はクラブ公式選手一覧から補完
+    for info in club_roster.values():
         num = info["num"]
         if num not in players_by_num:
             players_by_num[num] = {
@@ -314,7 +312,6 @@ def fetch_latest_mom(players: list[dict], prev_match: dict | None) -> dict | Non
             if "MAN OF THE MATCH" not in title.upper() and "MOM" not in title.upper():
                 continue
 
-            # タイトルから選手名を照合
             matched_player = None
             for p in players:
                 p_clean = normalize_name(p["name"])
@@ -382,9 +379,7 @@ def main() -> None:
             if upcoming:
                 data["upcoming"] = upcoming
                 data["nextMatch"] = upcoming[0]
-            status_notes.append(
-                f"J3(完了{len(results)}・予定{len(upcoming)})"
-            )
+            status_notes.append(f"J3(完了{len(results)}・予定{len(upcoming)})")
     except Exception as exc:
         status_notes.append("J3日程エラー")
         print("Schedule fetch error:", exc)
@@ -392,14 +387,19 @@ def main() -> None:
     # 3. 所属選手・個人成績の更新
     try:
         players = fetch_players_and_stats()
-        if players:
+        if len(players) >= 5:
             data["players"] = players
             status_notes.append(f"選手({len(players)}名)")
+        else:
+            status_notes.append("選手パース要確認")
     except Exception as exc:
         status_notes.append("選手取得エラー")
         print("Players fetch error:", exc)
 
-    # 4. 前節 MAN OF THE MATCH の更新（取得できた場合のみ上書き）
+    # 4. 前節 MAN OF THE MATCH の更新（サンプルのまま残っている場合はクリアして実態に合わせる）
+    if isinstance(data.get("manOfTheMatch"), dict) and data["manOfTheMatch"].get("name") == "選手名":
+        data["manOfTheMatch"] = None
+
     try:
         mom = fetch_latest_mom(data.get("players", []), data.get("prevMatch"))
         if mom:
