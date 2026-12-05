@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(39名)（2026/12/05 22:44 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(20名)（2026/12/05 22:53 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -267,7 +267,7 @@
   "players": [
     {
       "num": 1,
-      "pos": "MF",
+      "pos": "GK",
       "name": "宮澤 樹",
       "origin": "",
       "apps": 0,
@@ -276,308 +276,8 @@
       "goals": 0
     },
     {
-      "num": 2,
-      "pos": "MF",
-      "name": "高畠 捷",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 3,
-      "pos": "MF",
-      "name": "DF 27 中山 雅斗",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 5,
-      "pos": "MF",
-      "name": "DF 2 高畠 捷",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 6,
-      "pos": "MF",
-      "name": "宮崎 樹",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 7,
-      "pos": "MF",
-      "name": "田村 亮介",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 8,
-      "pos": "MF",
-      "name": "吉田 新",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 9,
-      "pos": "MF",
-      "name": "富樫 佑太",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 10,
-      "pos": "MF",
-      "name": "森田 凜",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 11,
-      "pos": "MF",
-      "name": "佐藤 諒",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 12,
-      "pos": "MF",
-      "name": "MF 30 増田 隼司",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 13,
-      "pos": "MF",
-      "name": "安藤 陸登",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 14,
-      "pos": "MF",
-      "name": "望月 想空",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 15,
-      "pos": "MF",
-      "name": "DF 36 石井 大生",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 16,
-      "pos": "MF",
-      "name": "奥田 雄大",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 17,
-      "pos": "MF",
-      "name": "DF 33 佐藤 大翔",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 18,
-      "pos": "MF",
-      "name": "後藤 卓磨",
-      "origin": "",
-      "apps": 3,
-      "starts": 3,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 19,
-      "pos": "MF",
-      "name": "関口 智也",
-      "origin": "",
-      "apps": 2,
-      "starts": 2,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 20,
-      "pos": "MF",
-      "name": "GK 96 マルク ヴィト",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 21,
-      "pos": "MF",
-      "name": "戸水 利紀",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 22,
-      "pos": "MF",
-      "name": "生駒 稀生",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 26,
-      "pos": "MF",
-      "name": "井上 秀悟",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 27,
-      "pos": "MF",
-      "name": "中山 雅斗",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 29,
-      "pos": "MF",
-      "name": "一村 聖連",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 30,
-      "pos": "MF",
-      "name": "増田 隼司",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 33,
-      "pos": "MF",
-      "name": "佐藤 大翔",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 36,
-      "pos": "MF",
-      "name": "石井 大生",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 37,
-      "pos": "MF",
-      "name": "濵名 元希",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 40,
-      "pos": "MF",
-      "name": "吉村 弦",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 47,
-      "pos": "MF",
-      "name": "オラスンカンミ アブドゥルワヒード ダヨ",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 48,
-      "pos": "MF",
-      "name": "川西 翔太",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 49,
-      "pos": "MF",
+      "num": 1,
+      "pos": "GK",
       "name": "黒川 雷平",
       "origin": "",
       "apps": 0,
@@ -586,18 +286,8 @@
       "goals": 0
     },
     {
-      "num": 50,
-      "pos": "MF",
-      "name": "芝本 蓮",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 51,
-      "pos": "MF",
+      "num": 1,
+      "pos": "GK",
       "name": "関沼 海亜",
       "origin": "",
       "apps": 0,
@@ -606,38 +296,8 @@
       "goals": 0
     },
     {
-      "num": 54,
-      "pos": "MF",
-      "name": "川﨑 修平",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 70,
-      "pos": "MF",
-      "name": "シワコーン・ポンサン",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 77,
-      "pos": "MF",
-      "name": "ナンティパット・チャイマン",
-      "origin": "",
-      "apps": 0,
-      "starts": 0,
-      "subs": 0,
-      "goals": 0
-    },
-    {
-      "num": 96,
-      "pos": "MF",
+      "num": 1,
+      "pos": "GK",
       "name": "マルク・ヴィト",
       "origin": "",
       "apps": 0,
@@ -646,14 +306,164 @@
       "goals": 0
     },
     {
-      "num": 99,
-      "pos": "MF",
-      "name": "森本 ヒマン",
+      "num": 2,
+      "pos": "DF",
+      "name": "高畠 捷",
+      "origin": "",
+      "apps": 5,
+      "starts": 5,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "宮崎 樹",
+      "origin": "",
+      "apps": 2,
+      "starts": 2,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "吉田 新",
+      "origin": "",
+      "apps": 20,
+      "starts": 20,
+      "subs": 0,
+      "goals": 1
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "奥田 雄大",
+      "origin": "",
+      "apps": 11,
+      "starts": 11,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "生駒 稀生",
+      "origin": "",
+      "apps": 19,
+      "starts": 19,
+      "subs": 0,
+      "goals": 2
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "井上 秀悟",
       "origin": "",
       "apps": 0,
       "starts": 0,
       "subs": 0,
       "goals": 0
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "中山 雅斗",
+      "origin": "",
+      "apps": 3,
+      "starts": 3,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "佐藤 大翔",
+      "origin": "",
+      "apps": 17,
+      "starts": 17,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "石井 大生",
+      "origin": "",
+      "apps": 15,
+      "starts": 15,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 2,
+      "pos": "DF",
+      "name": "吉村 弦",
+      "origin": "",
+      "apps": 14,
+      "starts": 14,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 9,
+      "pos": "FW",
+      "name": "富樫 佑太",
+      "origin": "",
+      "apps": 12,
+      "starts": 12,
+      "subs": 0,
+      "goals": 3
+    },
+    {
+      "num": 9,
+      "pos": "FW",
+      "name": "望月 想空",
+      "origin": "",
+      "apps": 20,
+      "starts": 20,
+      "subs": 0,
+      "goals": 6
+    },
+    {
+      "num": 9,
+      "pos": "FW",
+      "name": "関口 智也",
+      "origin": "",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 9,
+      "pos": "FW",
+      "name": "川﨑 修平",
+      "origin": "",
+      "apps": 19,
+      "starts": 19,
+      "subs": 0,
+      "goals": 3
+    },
+    {
+      "num": 9,
+      "pos": "FW",
+      "name": "シワコーン・ポンサン",
+      "origin": "",
+      "apps": 0,
+      "starts": 0,
+      "subs": 0,
+      "goals": 0
+    },
+    {
+      "num": 9,
+      "pos": "FW",
+      "name": "森本 ヒマン",
+      "origin": "",
+      "apps": 18,
+      "starts": 18,
+      "subs": 0,
+      "goals": 3
     }
   ],
   "upcoming": [
