@@ -17,6 +17,25 @@ def to_int(text: str, default: int = 0) -> int:
         return default
 
 
+def clean_club_name(raw_club: str) -> str:
+    text = re.sub(r"\s+", " ", raw_club or "").strip()
+    if not text:
+        return ""
+
+    parts = text.split(" ")
+    if len(parts) >= 2:
+        first = parts[0]
+        rest = " ".join(parts[1:])
+        if rest in first or first in rest:
+            return first
+
+    m = re.match(r"^(.+?(?:FC|SC|AC|CF|united|United))\s+\S+$", text)
+    if m:
+        return m.group(1)
+
+    return text
+
+
 def fetch_j3_standings() -> list[dict]:
     req = Request(
         STANDINGS_URL,
@@ -40,7 +59,7 @@ def fetch_j3_standings() -> list[dict]:
             continue
 
         rank = to_int(cells[0], default=-1)
-        club = re.sub(r"\s+", " ", cells[1]).strip()
+        club = clean_club_name(cells[1])
         if rank < 1 or rank > 25 or not club:
             continue
 
@@ -68,7 +87,6 @@ def fetch_j3_standings() -> list[dict]:
             }
         )
 
-    # 順位順に重複なく整頓
     unique_by_rank = {}
     for row in standings:
         if row["rank"] not in unique_by_rank:
