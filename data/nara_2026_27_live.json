@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映 / 速報(試合前（14:00 KO）)（2026/12/06 01:11 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映 / 速報(試合前（14:00 KO）)（2026/12/06 01:20 JST）"
   },
   "liveMatch": {
     "isMatchDay": true,
@@ -316,7 +316,7 @@
       "apps": 19,
       "starts": 5,
       "subs": 14,
-      "goals": 316
+      "goals": 1
     },
     {
       "num": 8,
@@ -326,7 +326,7 @@
       "apps": 20,
       "starts": 20,
       "subs": 0,
-      "goals": 291
+      "goals": 1
     },
     {
       "num": 9,
@@ -336,7 +336,7 @@
       "apps": 12,
       "starts": 10,
       "subs": 2,
-      "goals": 736
+      "goals": 3
     },
     {
       "num": 10,
@@ -356,7 +356,7 @@
       "apps": 19,
       "starts": 15,
       "subs": 4,
-      "goals": 1122
+      "goals": 4
     },
     {
       "num": 13,
@@ -366,7 +366,7 @@
       "apps": 20,
       "starts": 17,
       "subs": 3,
-      "goals": 2615
+      "goals": 8
     },
     {
       "num": 14,
@@ -376,7 +376,7 @@
       "apps": 20,
       "starts": 5,
       "subs": 15,
-      "goals": 1908
+      "goals": 6
     },
     {
       "num": 16,
@@ -426,7 +426,7 @@
       "apps": 19,
       "starts": 18,
       "subs": 1,
-      "goals": 814
+      "goals": 2
     },
     {
       "num": 26,
@@ -526,7 +526,7 @@
       "apps": 20,
       "starts": 18,
       "subs": 2,
-      "goals": 1447
+      "goals": 4
     },
     {
       "num": 49,
@@ -566,7 +566,7 @@
       "apps": 19,
       "starts": 19,
       "subs": 0,
-      "goals": 1212
+      "goals": 3
     },
     {
       "num": 70,
@@ -606,7 +606,7 @@
       "apps": 18,
       "starts": 1,
       "subs": 17,
-      "goals": 776
+      "goals": 3
     }
   ],
   "upcoming": [
