@@ -11,10 +11,12 @@ NARA_SCHEDULE_URL = (
     "https://naraclub.jp/schedule-results/2026-27%E3%82%B7%E3%83%BC%E3%82%BA%E3%83%B3"
 )
 NARA_PLAYER_URL = "https://naraclub.jp/player"
-JLEAGUE_DATA_PLAYER_URL = (
-    "https://data.j-league.or.jp/SFTP01/?team_id=30985&competition_frame_id=3"
-)
-JLEAGUE_CLUB_PLAYER_URL = "https://www.jleague.jp/club/nara/player/"
+# Jリーグ公式 クラブ別選手一覧・出場記録（複数候補）
+PLAYER_STATS_CANDIDATE_URLS = [
+    "https://www.jleague.jp/club/nara/player/",
+    "https://www.jleague.jp/stats/j3/player/all/nara/",
+    "https://data.j-league.or.jp/SFTP01/?team_id=30985",
+]
 NARA_NEWS_URL = "https://naraclub.jp/archives/category/info"
 JSON_PATH = Path("data/nara_2026_27_live.json")
 
@@ -199,14 +201,17 @@ def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
     return results, upcoming
 
 
-def parse_players_from_soup(soup: BeautifulSoup) -> dict[int, dict]:
+def extract_players_generous(soup: BeautifulSoup) -> dict[int, dict]:
+    """表形式・リスト形式・リンク形式を幅広く探索して選手を抽出"""
     found: dict[int, dict] = {}
+
+    # パターン1: <table> 内の行を解析
     for tr in soup.select("table tr"):
         cells = [
             unicodedata.normalize("NFKC", td.get_text(" ", strip=True)).strip()
             for td in tr.find_all(["td", "th"])
         ]
-        if len(cells) < 3:
+        if len(cells) < 2:
             continue
 
         num = None
@@ -215,6 +220,14 @@ def parse_players_from_soup(soup: BeautifulSoup) -> dict[int, dict]:
         nums = []
 
         for c in cells:
+            # "10 選手名" のように同一セルに背番号と名前が入っているケースも分解
+            m_combo = re.match(r"^(\d{1,2})\s+([^\d\s].{1,18})$", c)
+            if m_combo and num is None:
+                num = int(m_combo.group(1))
+                if not name:
+                    name = m_combo.group(2).strip()
+                continue
+
             if num is None and re.fullmatch(r"\d{1,2}", c) and 1 <= int(c) <= 99:
                 num = int(c)
             elif pos is None and c.upper() in {"GK", "DF", "MF", "FW"}:
@@ -225,21 +238,21 @@ def parse_players_from_soup(soup: BeautifulSoup) -> dict[int, dict]:
                 and c.upper() not in {"GK", "DF", "MF", "FW"}
             ):
                 cand = re.sub(r"\s+", " ", c).strip()
-                if 2 <= len(cand) <= 20 and not any(
-                    ng in cand for ng in ["背番号", "選手名", "ポジション", "出場", "得点"]
+                if 2 <= len(cand) <= 22 and not any(
+                    ng in cand for ng in ["背番号", "選手名", "ポジション", "出場", "得点", "生年月日"]
                 ):
                     name = cand
-            elif num is not None and pos is not None and re.fullmatch(r"\d{1,3}", c):
+            elif num is not None and re.fullmatch(r"\d{1,3}", c):
                 val = int(c)
                 if val <= 60:
                     nums.append(val)
 
-        if num is not None and pos is not None and name and num not in found:
+        if num is not None and name and num not in found:
             apps = nums[0] if len(nums) >= 1 else 0
             goals = nums[-1] if len(nums) >= 2 else 0
             found[num] = {
                 "num": num,
-                "pos": pos,
+                "pos": pos or "MF",
                 "name": name,
                 "origin": "",
                 "apps": apps,
@@ -247,32 +260,28 @@ def parse_players_from_soup(soup: BeautifulSoup) -> dict[int, dict]:
                 "subs": 0,
                 "goals": goals,
             }
-    return found
 
-
-def fetch_nara_club_players_cards() -> dict[int, dict]:
-    """奈良クラブ公式選手ページ（カード/リスト構造）から選手一覧を取得"""
-    found: dict[int, dict] = {}
-    html = fetch_html(NARA_PLAYER_URL)
-    soup = BeautifulSoup(html, "html.parser")
-
-    # まずテーブル形式をチェック
-    found.update(parse_players_from_soup(soup))
     if len(found) >= 5:
         return found
 
-    # カード/リンク形式をチェック（例: 背番号・ポジション・名前を含む要素）
+    # パターン2: 選手個別ページへのリンク（/player/）と近接テキストから抽出
     current_pos = "MF"
-    for el in soup.find_all(["h2", "h3", "h4", "a", "li", "div"]):
-        heading = unicodedata.normalize("NFKC", el.get_text(" ", strip=True)).strip()
-        if el.name in ("h2", "h3", "h4"):
-            for p_code in ("GK", "DF", "MF", "FW"):
-                if p_code in heading.upper():
-                    current_pos = p_code
+    for tag in soup.find_all(["h2", "h3", "h4", "a", "li", "article", "div"]):
+        txt = unicodedata.normalize("NFKC", tag.get_text(" ", strip=True)).strip()
+        if tag.name in ("h2", "h3", "h4") and len(txt) <= 30:
+            for code in ("GK", "DF", "MF", "FW"):
+                if code in txt.upper():
+                    current_pos = code
             continue
 
-        if el.name == "a" and "/player/" in (el.get("href") or ""):
-            m = re.search(r"(\d{1,2})\s*(GK|DF|MF|FW)?\s*([^\d/]+)", heading)
+        href = tag.get("href") or ""
+        if tag.name == "a" and "/player/" in href:
+            # 親要素も含めて背番号・ポジション・名前を探す
+            parent_txt = unicodedata.normalize(
+                "NFKC", tag.parent.get_text(" ", strip=True) if tag.parent else txt
+            )
+            target = parent_txt if len(parent_txt) <= 80 else txt
+            m = re.search(r"\b(\d{1,2})\b\s*(GK|DF|MF|FW)?\s*([一-龠ぁ-んァ-ヶー・A-Za-z\s]{2,20})", target)
             if m:
                 num = int(m.group(1))
                 pos = (m.group(2) or current_pos).upper()
@@ -288,35 +297,43 @@ def fetch_nara_club_players_cards() -> dict[int, dict]:
                         "subs": 0,
                         "goals": 0,
                     }
+
     return found
 
 
 def fetch_players_and_stats() -> list[dict]:
     players_by_num: dict[int, dict] = {}
 
-    # 1. 奈良クラブ公式選手ページをベース一覧として取得
+    # 1. 奈良クラブ公式選手ページから取得
     try:
-        players_by_num.update(fetch_nara_club_players_cards())
+        html = fetch_html(NARA_PLAYER_URL)
+        soup = BeautifulSoup(html, "html.parser")
+        club_found = extract_players_generous(soup)
+        print(f"[DEBUG] NARA_PLAYER_URL found={len(club_found)}")
+        players_by_num.update(club_found)
     except Exception as exc:
-        print("Nara club player page error:", exc)
+        print("[DEBUG] NARA_PLAYER_URL error:", exc)
 
-    # 2. Jリーグ公式・Jリーグデータサイトから出場数・得点を取得してマージ
-    for url in (JLEAGUE_CLUB_PLAYER_URL, JLEAGUE_DATA_PLAYER_URL):
+    # 2. Jリーグ公式・成績ページから出場数・得点を取得して結合
+    for url in PLAYER_STATS_CANDIDATE_URLS:
         try:
             html = fetch_html(url)
             soup = BeautifulSoup(html, "html.parser")
-            stats_map = parse_players_from_soup(soup)
-            if stats_map:
-                for num, p in stats_map.items():
+            stats_found = extract_players_generous(soup)
+            print(f"[DEBUG] {url} found={len(stats_found)}")
+            if len(stats_found) >= 5:
+                for num, p in stats_found.items():
                     if num in players_by_num:
-                        players_by_num[num]["apps"] = p["apps"]
-                        players_by_num[num]["starts"] = p["starts"]
-                        players_by_num[num]["goals"] = p["goals"]
+                        if p["apps"] > 0:
+                            players_by_num[num]["apps"] = p["apps"]
+                            players_by_num[num]["starts"] = p["starts"]
+                        if p["goals"] > 0:
+                            players_by_num[num]["goals"] = p["goals"]
                     else:
                         players_by_num[num] = p
                 break
         except Exception as exc:
-            print(f"Stats fetch error ({url}):", exc)
+            print(f"[DEBUG] {url} error:", exc)
 
     return [players_by_num[n] for n in sorted(players_by_num)]
 
