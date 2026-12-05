@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "第10節終了時点",
-    "source": "Jリーグ公式 順位表 自動取得（2026/12/05 21:40 JST）"
+    "source": "Jリーグ公式 順位表 自動取得（2026/12/05 21:44 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -45,7 +45,7 @@
     },
     {
       "rank": 2,
-      "club": "ＦＣ大阪 FC大阪",
+      "club": "ＦＣ大阪",
       "pts": 39,
       "played": 20,
       "w": 11,
@@ -129,7 +129,7 @@
     },
     {
       "rank": 9,
-      "club": "栃木ＳＣ 栃木SC",
+      "club": "栃木ＳＣ",
       "pts": 30,
       "played": 21,
       "w": 8,
