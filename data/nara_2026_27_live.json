@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2)（2026/12/05 22:16 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手パース要確認（2026/12/05 22:22 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -14,14 +14,7 @@
     "as": 0,
     "venue": "GIKENスタジアム"
   },
-  "manOfTheMatch": {
-    "sec": "第10節",
-    "matchLabel": "奈良 2-1 〇〇",
-    "num": "10",
-    "name": "選手名",
-    "pos": "MF",
-    "reason": "決勝ゴールと攻守の切り替えで貢献"
-  },
+  "manOfTheMatch": null,
   "nextMatch": {
     "sec": "第21節",
     "date": "12月6日(日) 14:00:39 14:00",
