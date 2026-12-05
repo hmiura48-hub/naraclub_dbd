@@ -1,27 +1,117 @@
 import json
+import re
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from urllib.request import Request, urlopen
+from bs4 import BeautifulSoup
 
-json_path = Path("data/nara_2026_27_live.json")
-jst = timezone(timedelta(hours=9))
-now_str = datetime.now(jst).strftime("%Y/%m/%d %H:%M JST")
+STANDINGS_URL = "https://www.jleague.jp/j3/standings/"
+JSON_PATH = Path("data/nara_2026_27_live.json")
 
-data = {}
-if json_path.exists():
+
+def to_int(text: str, default: int = 0) -> int:
+    cleaned = re.sub(r"[^0-9-]", "", text or "")
     try:
-        data = json.loads(json_path.read_text(encoding="utf-8"))
-    except Exception:
+        return int(cleaned)
+    except ValueError:
+        return default
+
+
+def fetch_j3_standings() -> list[dict]:
+    req = Request(
+        STANDINGS_URL,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36"
+            )
+        },
+    )
+    with urlopen(req, timeout=20) as res:
+        html = res.read().decode("utf-8", errors="replace")
+
+    soup = BeautifulSoup(html, "html.parser")
+    standings = []
+
+    for tr in soup.select("table tr"):
+        cells = [td.get_text(" ", strip=True) for td in tr.find_all(["td", "th"])]
+        if len(cells) < 10:
+            continue
+
+        rank = to_int(cells[0], default=-1)
+        club = re.sub(r"\s+", " ", cells[1]).strip()
+        if rank < 1 or rank > 25 or not club:
+            continue
+
+        pts = to_int(cells[2])
+        played = to_int(cells[3])
+        w = to_int(cells[4])
+        d = to_int(cells[5])
+        l = to_int(cells[6])
+        gf = to_int(cells[7])
+        ga = to_int(cells[8])
+        gd = to_int(cells[9], default=gf - ga)
+
+        standings.append(
+            {
+                "rank": rank,
+                "club": club,
+                "pts": pts,
+                "played": played,
+                "w": w,
+                "d": d,
+                "l": l,
+                "gf": gf,
+                "ga": ga,
+                "gd": gd,
+            }
+        )
+
+    # 順位順に重複なく整頓
+    unique_by_rank = {}
+    for row in standings:
+        if row["rank"] not in unique_by_rank:
+            unique_by_rank[row["rank"]] = row
+
+    return [unique_by_rank[r] for r in sorted(unique_by_rank)]
+
+
+def main() -> None:
+    jst = timezone(timedelta(hours=9))
+    now_str = datetime.now(jst).strftime("%Y/%m/%d %H:%M JST")
+
+    data = {}
+    if JSON_PATH.exists():
+        try:
+            data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+    if not isinstance(data, dict):
         data = {}
 
-if not isinstance(data, dict):
-    data = {}
+    data.setdefault("meta", {})
+    data["meta"]["season"] = "2026/27"
 
-data.setdefault("meta", {})
-data["meta"]["source"] = f"GitHub Actions 自動更新（{now_str}）"
+    try:
+        fetched_standings = fetch_j3_standings()
+        if len(fetched_standings) >= 10:
+            data["standings"] = fetched_standings
+            data["meta"]["source"] = f"Jリーグ公式 順位表 自動取得（{now_str}）"
+            print(f"Fetched {len(fetched_standings)} clubs successfully.")
+        else:
+            data["meta"]["source"] = f"順位表パース要確認 / 前回データ維持（{now_str}）"
+            print(f"Warning: only {len(fetched_standings)} rows parsed.")
+    except Exception as exc:
+        data["meta"]["source"] = f"取得エラー（前回データ維持・{now_str}）"
+        print("Fetch error:", exc)
 
-json_path.parent.mkdir(parents=True, exist_ok=True)
-json_path.write_text(
-    json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-    encoding="utf-8",
-)
-print("Updated:", now_str)
+    JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
+    JSON_PATH.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+if __name__ == "__main__":
+    main()
