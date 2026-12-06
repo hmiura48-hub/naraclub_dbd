@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映 / 速報(試合終了)（2026/12/06 17:02 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映 / 速報(試合終了)（2026/12/06 17:58 JST）"
   },
   "liveMatch": {
     "isMatchDay": true,
@@ -25,7 +25,7 @@
     "hs": 1,
     "as": 0,
     "venue": "GIKENスタジアム",
-    "highlightYoutubeId": "9rGegJgcKuI"
+    "highlightYoutubeId": "30Ow2w1li9w"
   },
   "manOfTheMatch": null,
   "nextMatch": {
@@ -634,7 +634,7 @@
       "hs": 1,
       "as": 0,
       "venue": "GIKENスタジアム",
-      "highlightYoutubeId": "9rGegJgcKuI"
+      "highlightYoutubeId": "30Ow2w1li9w"
     },
     {
       "sec": "第19節",
@@ -809,7 +809,7 @@
     }
   ],
   "highlight": {
-    "youtubeId": "9rGegJgcKuI"
+    "youtubeId": "30Ow2w1li9w"
   },
   "topics": {
     "mode": "preview",
