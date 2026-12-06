@@ -1,39 +1,39 @@
 {
   "meta": {
     "season": "2026/27",
-    "roundLabel": "J3 第20節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了20・予定2) / 選手(33名) / ハイライト反映 / 速報(試合終了)（2026/12/06 21:39 JST）"
+    "roundLabel": "J3 第21節終了時点",
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定1) / 選手(33名) / ハイライト反映 / 速報(試合終了)（2026/12/06 22:49 JST）"
   },
   "liveMatch": {
     "isMatchDay": true,
     "state": "finished",
     "statusText": "試合終了",
-    "sec": "第21節",
-    "date": "12月6日 14:00",
-    "home": "奈良クラブ",
-    "away": "FC大阪",
+    "sec": "第22節",
+    "date": "12月6日 15:00",
+    "home": "FC琉球",
+    "away": "奈良クラブ",
     "hs": null,
     "as": null,
-    "venue": "ロートF",
+    "venue": "沖縄県陸",
     "url": "https://soccer.yahoo.co.jp/jleague/game/2026120610"
   },
   "prevMatch": {
-    "sec": "第20節",
-    "date": "11月28日(土) 14:00:53 14:00",
-    "home": "高知ユナイテッドSC",
-    "away": "奈良クラブ",
-    "hs": 1,
-    "as": 0,
-    "venue": "GIKENスタジアム",
-    "highlightYoutubeId": "9rGegJgcKuI"
-  },
-  "manOfTheMatch": null,
-  "nextMatch": {
     "sec": "第21節",
     "date": "12月6日(日) 14:00:39 14:00",
     "home": "奈良クラブ",
     "away": "FC大阪",
-    "venue": "ロートF"
+    "hs": 2,
+    "as": 2,
+    "venue": "ロートF",
+    "highlightYoutubeId": "S-oWnoERprQ"
+  },
+  "manOfTheMatch": null,
+  "nextMatch": {
+    "sec": "第22節",
+    "date": "12月12日(土) 15:00:15 15:00",
+    "home": "FC琉球",
+    "away": "奈良クラブ",
+    "venue": "沖縄県陸"
   },
   "standings": [
     {
@@ -611,13 +611,6 @@
   ],
   "upcoming": [
     {
-      "sec": "第21節",
-      "date": "12月6日(日) 14:00:39 14:00",
-      "home": "奈良クラブ",
-      "away": "FC大阪",
-      "venue": "ロートF"
-    },
-    {
       "sec": "第22節",
       "date": "12月12日(土) 15:00:15 15:00",
       "home": "FC琉球",
@@ -627,14 +620,23 @@
   ],
   "results": [
     {
+      "sec": "第21節",
+      "date": "12月6日(日) 14:00:39 14:00",
+      "home": "奈良クラブ",
+      "away": "FC大阪",
+      "hs": 2,
+      "as": 2,
+      "venue": "ロートF",
+      "highlightYoutubeId": "S-oWnoERprQ"
+    },
+    {
       "sec": "第20節",
       "date": "11月28日(土) 14:00:53 14:00",
       "home": "高知ユナイテッドSC",
       "away": "奈良クラブ",
       "hs": 1,
       "as": 0,
-      "venue": "GIKENスタジアム",
-      "highlightYoutubeId": "9rGegJgcKuI"
+      "venue": "GIKENスタジアム"
     },
     {
       "sec": "第19節",
@@ -809,16 +811,16 @@
     }
   ],
   "highlight": {
-    "youtubeId": "9rGegJgcKuI"
+    "youtubeId": "S-oWnoERprQ"
   },
   "topics": {
     "mode": "preview",
     "title": "TOPICS｜本日の試合見どころ",
-    "subtitle": "第21節 奈良クラブ vs FC大阪（14:00）",
+    "subtitle": "第22節 FC琉球 vs 奈良クラブ（15:00）",
     "items": [
       {
         "badge": "MATCH DAY",
-        "text": "本日は第21節 奈良クラブ vs FC大阪の試合開催日です。キックオフ後はここに選手交代・警告・得点の速報が表示されます。",
+        "text": "本日は第22節 FC琉球 vs 奈良クラブの試合開催日です。キックオフ後はここに選手交代・警告・得点の速報が表示されます。",
         "url": "https://soccer.yahoo.co.jp/jleague/game/2026120610"
       }
     ]
