@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/08 01:17 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/08 01:34 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -1007,5 +1007,93 @@
       "away": "愛媛FC",
       "isNara": false
     }
-  ]
+  ],
+  "aiPredictions": {
+    "f_nara": {
+      "home": "FC琉球",
+      "away": "奈良クラブ",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "奈良クラブの勝点・得失点指標が優位"
+    },
+    "f2": {
+      "home": "レイラック滋賀FC",
+      "away": "AC長野パルセイロ",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "AC長野パルセイロの勝点・得失点指標が優位"
+    },
+    "f3": {
+      "home": "ギラヴァンツ北九州",
+      "away": "福島ユナイテッドFC",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "福島ユナイテッドFCの勝点・得失点指標が優位"
+    },
+    "f4": {
+      "home": "ザスパ群馬",
+      "away": "ガイナーレ鳥取",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "ガイナーレ鳥取の勝点・得失点指標が優位"
+    },
+    "f5": {
+      "home": "FC大阪",
+      "away": "SC相模原",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "SC相模原の勝点・得失点指標が優位"
+    },
+    "f6": {
+      "home": "ロアッソ熊本",
+      "away": "ツエーゲン金沢",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "ツエーゲン金沢の勝点・得失点指標が優位"
+    },
+    "f7": {
+      "home": "栃木SC",
+      "away": "FC岐阜",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "FC岐阜の勝点・得失点指標が優位"
+    },
+    "f8": {
+      "home": "高知ユナイテッドSC",
+      "away": "レノファ山口FC",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "レノファ山口FCの勝点・得失点指標が優位"
+    },
+    "f9": {
+      "home": "鹿児島ユナイテッドFC",
+      "away": "松本山雅FC",
+      "choice": "home",
+      "hs": 2,
+      "as": 0,
+      "reason": "鹿児島ユナイテッドFCの攻撃力・勝点指標が優位"
+    },
+    "f10": {
+      "home": "カマタマーレ讃岐",
+      "away": "愛媛FC",
+      "choice": "away",
+      "hs": 0,
+      "as": 2,
+      "reason": "愛媛FCの勝点・得失点指標が優位"
+    }
+  },
+  "aiPredictionsMeta": {
+    "sourceType": "server_model",
+    "sourceLabel": "J3スタッツAIモデル",
+    "roundSec": "第22節",
+    "updatedAt": "2026/12/08 01:34 JST"
+  }
 }
