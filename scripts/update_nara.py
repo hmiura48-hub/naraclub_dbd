@@ -185,6 +185,81 @@ def parse_score(score_text: str) -> tuple[int, int] | None:
     return int(m.group(1)), int(m.group(2))
 
 
+def fetch_jleague_day_upcoming(existing_upcoming: list[dict]) -> list[dict]:
+    """Jリーグ公式の奈良クラブ日程ページから未開催試合（2月以降含む）を補完取得"""
+    extra_items: list[dict] = []
+    try:
+        html = fetch_html(JLEAGUE_NARA_DAY_URL)
+        if not is_valid_page_html(html):
+            return []
+        soup = BeautifulSoup(html, "html.parser")
+        seen_keys: set[str] = set()
+
+        for tr in soup.select("table tr, li, div.match-item, article"):
+            txt = unicodedata.normalize("NFKC", re.sub(r"\s+", " ", tr.get_text(" ", strip=True))).strip()
+            if not txt or ("奈良" not in txt and "ＦＣ琉球" not in txt and "FC琉球" not in txt):
+                continue
+            if any(cup in txt for cup in ["ルヴァン", "天皇杯", "予選"]):
+                continue
+            # すでにスコア確定済みの行はスキップ
+            if re.search(r"\b\d+\s*[-–−ー]\s*\d+\b", txt):
+                continue
+
+            m_sec = re.search(r"第(\d{1,2})節", txt)
+            m_date = re.search(r"(\d{1,2}/\d{1,2}(?:\([月火水木金土日]\))?(?:\s+\d{1,2}:\d{2})?)", txt)
+            m_vs = re.search(r"([^\s/]+(?:FC|SC|AC|クラブ|琉球|讃岐|群馬|福島|松本|熊本|愛媛|鹿児島|鳥取|岐阜|金沢|滋賀|山口|長野|北九州|相模原|栃木)?)\s*(?:vs\.?|VS\.?|ー)\s*([^\s/]+(?:FC|SC|AC|クラブ|琉球|讃岐|群馬|福島|松本|熊本|愛媛|鹿児島|鳥取|岐阜|金沢|滋賀|山口|長野|北九州|相模原|栃木)?)", txt)
+
+            if not m_vs and not m_date:
+                continue
+
+            sec_str = f"第{m_sec.group(1)}節" if m_sec else ""
+            date_str = m_date.group(1).strip() if m_date else ""
+            home_str = m_vs.group(1).strip() if m_vs else "奈良クラブ"
+            away_str = m_vs.group(2).strip() if m_vs else ""
+            if "奈良" not in home_str and "奈良" not in away_str:
+                continue
+
+            m_venue = re.search(
+                r"(ロートF|ロートフィールド奈良|沖縄県陸|タピック県総ひやごん|レクザム|正田醤油|とうスタ|サンアル|えがおS|白波スタ|Axis|ヒマスタ|ゴースタ|みらスタ|ミクスタ|ギオンス|カンセキ|ニンスタ|鞄工房)",
+                txt,
+            )
+            venue_str = m_venue.group(1) if m_venue else ""
+
+            dedup_key = f"{sec_str}|{date_str}|{home_str}|{away_str}"
+            if dedup_key in seen_keys:
+                continue
+            seen_keys.add(dedup_key)
+
+            extra_items.append(
+                {
+                    "sec": sec_str,
+                    "date": date_str,
+                    "home": home_str,
+                    "away": away_str,
+                    "venue": venue_str,
+                }
+            )
+    except Exception as exc:
+        print("J.League upcoming schedule error:", exc)
+
+    # 既存の upcoming と結合して重複除外
+    merged: list[dict] = []
+    seen_all: set[str] = set()
+    for item in (existing_upcoming or []) + extra_items:
+        k = f"{item.get('sec','')}|{item.get('date','')}|{item.get('home','')}|{item.get('away','')}"
+        if k not in seen_all:
+            seen_all.add(k)
+            merged.append(item)
+
+    # 節番号があれば節番号順に並べる
+    def sec_sort_key(it: dict) -> tuple[int, str]:
+        m = re.search(r"(\d+)", it.get("sec") or "")
+        return (int(m.group(1)) if m else 999, it.get("date") or "")
+
+    merged.sort(key=sec_sort_key)
+    return merged
+
+
 def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
     html = fetch_html(NARA_SCHEDULE_URL)
     soup = BeautifulSoup(html, "html.parser")
@@ -242,6 +317,18 @@ def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
                         "venue": venue_str,
                     }
                 )
+
+    upcoming = fetch_jleague_day_upcoming(upcoming)
+    # 節番号が欠けている後続の予定試合に連番を振る
+    next_sec = len(results) + 1
+    for item in upcoming:
+        if not item.get("sec"):
+            item["sec"] = f"第{next_sec}節"
+        m_num = re.search(r"(\d+)", item["sec"])
+        if m_num:
+            next_sec = max(next_sec, int(m_num.group(1)) + 1)
+        else:
+            next_sec += 1
 
     return results, upcoming
 
@@ -433,8 +520,94 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
     return breakdown
 
 
+def fetch_jleague_official_match_tallies(
+    players: list[dict], completed_count: int
+) -> tuple[dict[str, dict[str, int]], int]:
+    tallies: dict[str, dict[str, int]] = {
+        normalize_name(p["name"]): {"apps": 0, "starts": 0, "subs": 0, "goals": 0}
+        for p in players
+    }
+    parsed_matches = 0
+    try:
+        day_html = fetch_html(JLEAGUE_NARA_DAY_URL)
+        soup = BeautifulSoup(day_html, "html.parser")
+        match_urls: list[str] = []
+        seen_urls: set[str] = set()
+
+        for a in soup.select("a[href*='/match/j3/']"):
+            href = (a.get("href") or "").split("#")[0].split("?")[0]
+            if not href:
+                continue
+            m_base = re.search(r"(/match/j3/\d{4}/\d+/)", href)
+            if not m_base:
+                continue
+            base_url = urljoin(JLEAGUE_NARA_DAY_URL, m_base.group(1))
+            if base_url in seen_urls:
+                continue
+
+            row = a.find_parent(["tr", "li", "div", "section"])
+            row_txt = unicodedata.normalize(
+                "NFKC", row.get_text(" ", strip=True) if row else a.get_text(" ", strip=True)
+            )
+            if re.search(r"\d+\s*[-–−ー]\s*\d+", row_txt):
+                seen_urls.add(base_url)
+                match_urls.append(base_url)
+
+        for m_url in match_urls[: max(completed_count + 2, 25)]:
+            m_html = fetch_html(m_url)
+            if not is_valid_page_html(m_html):
+                continue
+            m_soup = BeautifulSoup(m_html, "html.parser")
+            m_text = unicodedata.normalize("NFKC", m_soup.get_text("\n", strip=True))
+            m_lines = [re.sub(r"\s+", " ", ln).strip() for ln in m_text.splitlines() if ln.strip()]
+
+            if not any(k in m_text for k in ["試合終了", "FT", "公式記録"]):
+                continue
+
+            parsed_matches += 1
+            in_starting = False
+            in_sub = False
+            in_goal = False
+
+            for ln in m_lines:
+                if any(h in ln for h in ["先発メンバー", "スターティングメンバー", "スタメン"]):
+                    in_starting, in_sub, in_goal = True, False, False
+                    continue
+                if any(h in ln for h in ["控えメンバー", "サブメンバー", "リザーブ"]):
+                    in_starting, in_sub, in_goal = False, True, False
+                    continue
+                if any(h in ln for h in ["得点者", "ゴール", "得点経過"]):
+                    in_starting, in_sub, in_goal = False, False, True
+                    continue
+                if any(h in ln for h in ["監督", "警告", "退場", "シュート数", "チームスタッツ"]):
+                    in_starting, in_sub, in_goal = False, False, False
+                    continue
+
+                ln_norm = normalize_name(ln)
+                for p in players:
+                    key = normalize_name(p["name"])
+                    if not key or key not in ln_norm:
+                        continue
+                    if in_starting:
+                        tallies[key]["starts"] += 1
+                        tallies[key]["apps"] += 1
+                    elif in_sub:
+                        if re.search(r"(\d{1,3}分|\d{1,3}'|IN|交代|▲|↑)", ln):
+                            tallies[key]["subs"] += 1
+                            tallies[key]["apps"] += 1
+                    elif in_goal:
+                        if re.search(r"(\d{1,3}分|\d{1,3}')", ln) and "OG" not in ln:
+                            tallies[key]["goals"] += 1
+    except Exception as exc:
+        print("J.League match tallies error:", exc)
+
+    return tallies, parsed_matches
+
+
 def merge_jleague_stats(
-    players: list[dict], existing_players: list[dict] | None = None
+    players: list[dict],
+    existing_players: list[dict] | None = None,
+    completed_count: int = 0,
 ) -> list[dict]:
     existing_by_key: dict[str, dict] = {}
     if existing_players:
@@ -443,6 +616,7 @@ def merge_jleague_stats(
                 existing_by_key[normalize_name(ep["name"])] = ep
 
     breakdown = fetch_football_lab_breakdown(players)
+    match_tallies, parsed_matches = fetch_jleague_official_match_tallies(players, completed_count)
 
     jleague_apps_goals: dict[str, tuple[int, int]] = {}
     try:
@@ -491,11 +665,23 @@ def merge_jleague_stats(
     except Exception as exc:
         print("J.League stats fetch error:", exc)
 
+    max_flab_apps = max((v[0] for v in breakdown.values()), default=0)
+    max_jl_apps = max((v[0] for v in jleague_apps_goals.values()), default=0)
+    max_tally_apps = max((v["apps"] for v in match_tallies.values()), default=0)
+
     for p in players:
         key = normalize_name(p["name"])
         prev_ep = existing_by_key.get(key)
+        t_stat = match_tallies.get(key)
 
-        if key in breakdown:
+        if parsed_matches >= completed_count and max_tally_apps > max(max_flab_apps, max_jl_apps) and t_stat:
+            p["apps"] = t_stat["apps"]
+            p["starts"] = t_stat["starts"]
+            p["subs"] = t_stat["subs"]
+            p["goals"] = t_stat["goals"]
+            continue
+
+        if key in breakdown and max_flab_apps >= max_jl_apps:
             apps, starts, subs = breakdown[key]
             p["apps"] = apps
             p["starts"] = starts
@@ -503,7 +689,11 @@ def merge_jleague_stats(
         elif key in jleague_apps_goals:
             apps, _ = jleague_apps_goals[key]
             p["apps"] = apps
-            if (
+            if key in breakdown:
+                _, prev_starts, _ = breakdown[key]
+                p["starts"] = min(apps, prev_starts)
+                p["subs"] = max(0, apps - p["starts"])
+            elif (
                 prev_ep
                 and to_int(str(prev_ep.get("apps", 0))) == apps
                 and to_int(str(prev_ep.get("subs", 0))) > 0
@@ -518,14 +708,12 @@ def merge_jleague_stats(
             p["starts"] = to_int(str(prev_ep.get("starts", 0)), 0)
             p["subs"] = to_int(str(prev_ep.get("subs", 0)), 0)
 
-        if key in jleague_apps_goals:
-            _, goals = jleague_apps_goals[key]
-            p["goals"] = goals
-        elif prev_ep:
-            prev_g = to_int(str(prev_ep.get("goals", 0)), 0)
-            p["goals"] = prev_g if 0 <= prev_g <= 50 else 0
-        else:
-            p["goals"] = 0
+        jl_g = jleague_apps_goals[key][1] if key in jleague_apps_goals else 0
+        tally_g = t_stat["goals"] if t_stat else 0
+        prev_g = to_int(str(prev_ep.get("goals", 0)), 0) if prev_ep else 0
+        if not (0 <= prev_g <= 50):
+            prev_g = 0
+        p["goals"] = max(jl_g, tally_g, prev_g)
 
     return players
 
@@ -612,7 +800,6 @@ def fetch_team_news_topics(limit: int = 5) -> list[dict]:
 
 
 def find_valid_sponavi_game(now_jst: datetime) -> tuple[str | None, str | None]:
-    """スポナビの有効なページから本日の奈良クラブ試合URLを探し、実在確認して返す"""
     today_yyyymmdd = now_jst.strftime("%Y%m%d")
     today_slash = f"{now_jst.month}/{now_jst.day}"
     today_kanji = f"{now_jst.month}月{now_jst.day}日"
@@ -648,7 +835,6 @@ def find_valid_sponavi_game(now_jst: datetime) -> tuple[str | None, str | None]:
 
 
 def find_valid_jleague_match(now_jst: datetime) -> tuple[str | None, str | None]:
-    """Jリーグ公式の奈良クラブ日程ページから本日の試合詳細URL（/match/j3/...）を取得"""
     today_slash = f"{now_jst.month}/{now_jst.day}"
     today_kanji = f"{now_jst.month}月{now_jst.day}日"
     try:
@@ -689,7 +875,6 @@ def fetch_sponavi_live_and_topics(
         if m_ko:
             ko_time = m_ko.group(1)
 
-    # スポナビとJリーグ公式の両方から実在する当日の試合ページを探す
     sponavi_url, sponavi_html = find_valid_sponavi_game(now_jst)
     jleague_url, jleague_html = find_valid_jleague_match(now_jst)
 
@@ -710,7 +895,6 @@ def fetch_sponavi_live_and_topics(
             "items": news_items,
         }
 
-    # 有効なリンク先（実在ページのみ使用。未公開時は確実に開けるJリーグ公式奈良日程へ）
     valid_link_url = sponavi_url or jleague_url or JLEAGUE_NARA_DAY_URL
     source_html = sponavi_html or jleague_html
 
@@ -726,7 +910,6 @@ def fetch_sponavi_live_and_topics(
         full_text = unicodedata.normalize("NFKC", soup.get_text("\n", strip=True))
         lines = [re.sub(r"\s+", " ", ln).strip() for ln in full_text.splitlines() if ln.strip()]
 
-        # 経過時間・ステータス検出（前半◯分 / 後半AT◯分 / ハーフタイム / 試合終了）
         for ln in lines[:120]:
             if re.fullmatch(
                 r"(?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|HT|試合終了|FT|試合前|キックオフ前",
@@ -746,7 +929,6 @@ def fetch_sponavi_live_and_topics(
         else:
             state = "pre"
 
-        # 試合中・終了後のスコア抽出
         if state in ("live", "finished"):
             for i, ln in enumerate(lines[:100]):
                 if re.fullmatch(r"\d{1,2}", ln) and i + 2 < len(lines):
@@ -757,7 +939,6 @@ def fetch_sponavi_live_and_topics(
                         as_val = int(lines[i + 2])
                         break
 
-        # 試合前の「見どころ」抽出
         for i, ln in enumerate(lines):
             if ("見どころ" in ln or "プレビュー" in ln) and len(ln) <= 18:
                 for nxt in lines[i + 1 : i + 6]:
@@ -776,7 +957,6 @@ def fetch_sponavi_live_and_topics(
                             break
                 break
 
-        # 経過タイムライン・交代・警告・得点の抽出
         for i, ln in enumerate(lines):
             m_min = re.fullmatch(r"((?:前半|後半)(?:AT)?\d{1,2}分|ハーフタイム|試合終了|\d{1,3}'?)", ln)
             if m_min and i + 1 < len(lines):
@@ -811,7 +991,6 @@ def fetch_sponavi_live_and_topics(
                         }
                     )
 
-    # スポナビのテキスト速報サブページ（/text）も実在すれば追加取得
     if sponavi_url:
         text_url = sponavi_url.rstrip("/") + "/text"
         try:
@@ -977,9 +1156,11 @@ def main() -> None:
         status_notes.append("順位表エラー")
         print("Standings fetch error:", exc)
 
+    completed_count = 0
     try:
         results, upcoming = fetch_j3_matches_from_club_site()
         if results or upcoming:
+            completed_count = len(results)
             if results:
                 results_desc = list(reversed(results))
                 data["results"] = results_desc
@@ -996,7 +1177,7 @@ def main() -> None:
     try:
         players = fetch_nara_top_team_players()
         if len(players) >= 10:
-            players = merge_jleague_stats(players, existing_players)
+            players = merge_jleague_stats(players, existing_players, completed_count)
             data["players"] = players
             status_notes.append(f"選手({len(players)}名)")
         else:
