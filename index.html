@@ -826,6 +826,11 @@
       text-align: center;
     }
 
+    .sim-chip.ai-chip {
+      border-color: #93c5fd;
+      background: linear-gradient(135deg, #f0f6ff 0%, #fff5f5 100%);
+    }
+
     .sim-chip.selected-nara {
       background: linear-gradient(135deg, var(--nara-blue) 0%, var(--nara-red) 100%);
       color: #fff;
@@ -836,6 +841,17 @@
       background: var(--nara-blue);
       color: #fff;
       border-color: var(--nara-blue);
+    }
+
+    .sim-ai-note {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--nara-blue);
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.78);
+      border-radius: 8px;
+      padding: 6px 9px;
+      line-height: 1.4;
     }
 
     .sim-fixtures {
@@ -1396,6 +1412,8 @@
       nextMatch: null,
       nextRoundSec: "",
       nextRoundFixtures: [],
+      aiPredictions: {},
+      aiPredictionsMeta: null,
       upcoming: [],
       results: [],
       standings: [],
@@ -1412,8 +1430,8 @@
     const simState = {
       enabled: false,
       roundKey: "",
-      naraPreset: "nara_win_2_0",
-      otherPreset: "draw_all",
+      naraPreset: "ai_pred",
+      otherPreset: "ai_pred",
       customChoices: {}
     };
 
@@ -1518,8 +1536,100 @@
       return fromJson;
     }
 
-    function getNaraScore(naraFixture) {
+    function findJsonAiPrediction(fixture) {
+      const aiMap = state.aiPredictions;
+      if (!aiMap || typeof aiMap !== "object") return null;
+
+      if (fixture.id && aiMap[fixture.id]) {
+        return aiMap[fixture.id];
+      }
+      if (fixture.isNara && aiMap.f_nara) {
+        return aiMap.f_nara;
+      }
+
+      const hTarget = (fixture.home || "").trim();
+      const aTarget = (fixture.away || "").trim();
+      for (const entry of Object.values(aiMap)) {
+        if (!entry || typeof entry !== "object") continue;
+        const eh = (entry.home || "").trim();
+        const ea = (entry.away || "").trim();
+        if (
+          eh &&
+          ea &&
+          (eh.includes(hTarget) || hTarget.includes(eh)) &&
+          (ea.includes(aTarget) || aTarget.includes(ea))
+        ) {
+          return entry;
+        }
+      }
+      return null;
+    }
+
+    function computeClubPower(clubRow, isHome = false) {
+      if (!clubRow) return 0;
+      const played = Math.max(1, Number(clubRow.played || 1));
+      const ptsPerMatch = Number(clubRow.pts || 0) / played;
+      const gdPerMatch = Number(clubRow.gd || 0) / played;
+      const gfPerMatch = Number(clubRow.gf || 0) / played;
+      const homeBoost = isHome ? 0.14 : -0.05;
+      return ptsPerMatch * 10 + gdPerMatch * 4 + gfPerMatch * 1.5 + homeBoost;
+    }
+
+    function predictAiFixture(fixture, baseStandings) {
+      const fromBackend = findJsonAiPrediction(fixture);
+      if (
+        fromBackend &&
+        typeof fromBackend.hs === "number" &&
+        typeof fromBackend.as === "number"
+      ) {
+        const choice =
+          fromBackend.choice ||
+          (fromBackend.hs > fromBackend.as
+            ? "home"
+            : fromBackend.as > fromBackend.hs
+              ? "away"
+              : "draw");
+        return {
+          choice,
+          hs: fromBackend.hs,
+          as: fromBackend.as,
+          label: `${fixture.home} ${fromBackend.hs}-${fromBackend.as} ${fixture.away}`,
+          reason: fromBackend.reason || ""
+        };
+      }
+
+      const hClub = baseStandings.find(
+        (c) => (c.club || "").includes(fixture.home) || fixture.home.includes(c.club || "")
+      );
+      const aClub = baseStandings.find(
+        (c) => (c.club || "").includes(fixture.away) || fixture.away.includes(c.club || "")
+      );
+
+      const hPower = computeClubPower(hClub, true);
+      const aPower = computeClubPower(aClub, false);
+      const diff = hPower - aPower;
+
+      if (diff >= 2.2) {
+        return { choice: "home", hs: 2, as: 0, label: `${fixture.home} 勝利予想 (2-0)`, reason: "" };
+      }
+      if (diff >= 0.75) {
+        return { choice: "home", hs: 1, as: 0, label: `${fixture.home} 勝利予想 (1-0)`, reason: "" };
+      }
+      if (diff <= -2.2) {
+        return { choice: "away", hs: 0, as: 2, label: `${fixture.away} 勝利予想 (0-2)`, reason: "" };
+      }
+      if (diff <= -0.75) {
+        return { choice: "away", hs: 0, as: 1, label: `${fixture.away} 勝利予想 (0-1)`, reason: "" };
+      }
+      return { choice: "draw", hs: 1, as: 1, label: `接戦ドロー予想 (1-1)`, reason: "" };
+    }
+
+    function getNaraScore(naraFixture, baseStandings) {
       const isNaraHome = (naraFixture.home || "").includes("奈良");
+      if (simState.naraPreset === "ai_pred") {
+        const pred = predictAiFixture(naraFixture, baseStandings || []);
+        return { hs: pred.hs, as: pred.as };
+      }
       if (simState.naraPreset === "nara_win_2_0") {
         return isNaraHome ? { hs: 2, as: 0 } : { hs: 0, as: 2 };
       }
@@ -1538,6 +1648,9 @@
     function resolveOtherChoice(fixture, baseStandings) {
       if (simState.customChoices[fixture.id]) {
         return simState.customChoices[fixture.id];
+      }
+      if (simState.otherPreset === "ai_pred") {
+        return predictAiFixture(fixture, baseStandings).choice;
       }
       if (simState.otherPreset === "draw_all") {
         return "draw";
@@ -1586,8 +1699,8 @@
       const fixtures = getActiveFixtures();
       fixtures.forEach((f) => {
         const sc = f.isNara
-          ? getNaraScore(f)
-          : choiceToScore(resolveOtherChoice(f, cloned));
+          ? getNaraScore(f, baseStandings)
+          : choiceToScore(resolveOtherChoice(f, baseStandings));
         const hClub = findClub(f.home);
         const aClub = findClub(f.away);
         if (!hClub || !aClub) return;
@@ -1653,6 +1766,12 @@
         (state.nextMatch && state.nextMatch.sec) ||
         "次節";
 
+      const naraFixture = fixtures.find((f) => f.isNara) || fixtures[0];
+      const naraAiPred = naraFixture ? predictAiFixture(naraFixture, baseStandings) : null;
+      const aiSrcLabel =
+        (state.aiPredictionsMeta && state.aiPredictionsMeta.sourceLabel) ||
+        "J3スタッツAIモデル";
+
       const summaryHtml =
         simState.enabled && naraBefore && naraAfter
           ? `
@@ -1663,6 +1782,11 @@
             </div>
             <div>${renderDiffBadge(naraAfter.diff)}</div>
           </div>`
+          : "";
+
+      const aiNoteHtml =
+        simState.naraPreset === "ai_pred" && naraAiPred
+          ? `<div class="sim-ai-note">🤖 ${aiSrcLabel}：${naraAiPred.label}${naraAiPred.reason ? `（${naraAiPred.reason}）` : ""}</div>`
           : "";
 
       const otherRowsHtml = fixtures
@@ -1692,13 +1816,16 @@
           ${summaryHtml}
           <div class="sim-label">奈良クラブの想定結果</div>
           <div class="sim-grid">
+            <button type="button" class="sim-chip ai-chip ${simState.naraPreset === "ai_pred" ? "selected-nara" : ""}" data-nara="ai_pred">🤖 AI勝敗予想</button>
             <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_2_0" ? "selected-nara" : ""}" data-nara="nara_win_2_0">奈良 勝利 (2-0)</button>
             <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_1_0" ? "selected-nara" : ""}" data-nara="nara_win_1_0">奈良 勝利 (1-0)</button>
             <button type="button" class="sim-chip ${simState.naraPreset === "draw_1_1" ? "selected-nara" : ""}" data-nara="draw_1_1">引き分け (1-1)</button>
             <button type="button" class="sim-chip ${simState.naraPreset === "nara_lose_0_1" ? "selected-nara" : ""}" data-nara="nara_lose_0_1">奈良 敗戦 (0-1)</button>
           </div>
-          <div class="sim-label">他会場の条件（プリセット / 各試合個別）</div>
+          ${aiNoteHtml}
+          <div class="sim-label">他会場の条件（AI予想 / プリセット / 各試合個別）</div>
           <div class="sim-grid">
+            <button type="button" class="sim-chip ai-chip ${simState.otherPreset === "ai_pred" && !hasCustom ? "selected-other" : ""}" data-other="ai_pred">🤖 AI勝敗予想</button>
             <button type="button" class="sim-chip ${simState.otherPreset === "draw_all" && !hasCustom ? "selected-other" : ""}" data-other="draw_all">他会場：全試合引分</button>
             <button type="button" class="sim-chip ${simState.otherPreset === "rival_lose" && !hasCustom ? "selected-other" : ""}" data-other="rival_lose">ライバル不利（好都合）</button>
             <button type="button" class="sim-chip ${simState.otherPreset === "rival_win" && !hasCustom ? "selected-other" : ""}" data-other="rival_win">ライバル勝利（厳しめ）</button>
