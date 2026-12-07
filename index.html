@@ -745,6 +745,161 @@
       gap: 6px 14px;
     }
 
+    /* 順位変動シミュレーター */
+    .sim-box {
+      background: linear-gradient(135deg, var(--nara-blue-soft) 0%, #f8f5fa 55%, var(--nara-red-soft) 100%);
+      border: 1px solid #c9d6ee;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .sim-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .sim-heading {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--nara-blue);
+    }
+
+    .sim-toggle-btn {
+      border: 1px solid var(--nara-blue);
+      background: #fff;
+      color: var(--nara-blue);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sim-toggle-btn.active {
+      background: linear-gradient(135deg, var(--nara-blue) 0%, var(--nara-red) 100%);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .sim-summary {
+      background: #fff;
+      border: 1px solid #cbd6ea;
+      border-left: 4px solid var(--nara-red);
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sim-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 8px 0 5px;
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .sim-chip {
+      border: 1px solid #c9d6ee;
+      background: #fff;
+      color: var(--nara-blue);
+      border-radius: 10px;
+      padding: 7px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .sim-chip.selected-nara {
+      background: linear-gradient(135deg, var(--nara-blue) 0%, var(--nara-red) 100%);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .sim-chip.selected-other {
+      background: var(--nara-blue);
+      color: #fff;
+      border-color: var(--nara-blue);
+    }
+
+    .sim-fixtures {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd6ea;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sim-fixture-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.72);
+      padding: 5px 8px;
+      border-radius: 8px;
+    }
+
+    .sim-fixture-name {
+      font-weight: 700;
+      color: var(--text);
+      flex: 1;
+      line-height: 1.3;
+    }
+
+    .sim-select {
+      border: 1px solid #c9d6ee;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--nara-blue);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 6px;
+    }
+
+    .diff-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      vertical-align: middle;
+    }
+
+    .diff-up {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .diff-down {
+      background: #fee2e2;
+      color: #88181A;
+    }
+
+    .diff-same {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
     /* 順位表 */
     .zone-legend {
       display: flex;
@@ -1075,10 +1230,8 @@
   <main class="container">
     <!-- メイン画面（ホーム） -->
     <section id="view-home" class="view active">
-      <!-- 試合開催日の速報カード（前半◯分 / AT◯分 / スコア） -->
       <div id="live-match-card" class="card live-hero-card"></div>
 
-      <!-- TOPICS（試合前：見どころ / 試合中：交代・警告・得点 / 非開催日：チーム最新情報） -->
       <div id="topics-card" class="card topics-card">
         <div class="card-head">
           <h2 class="card-title" id="topics-title">TOPICS</h2>
@@ -1135,6 +1288,7 @@
           <h2 class="card-title">J3 順位表（全20クラブ）</h2>
           <span class="card-meta" id="standings-round">--</span>
         </div>
+        <div id="sim-container"></div>
         <div class="zone-legend" aria-label="昇降格圏凡例">
           <span class="zone-item"><i class="zone-swatch auto-promo"></i>1〜2位：J2自動昇格圏</span>
           <span class="zone-item"><i class="zone-swatch po-promo"></i>3〜6位：J2昇格プレーオフ圏</span>
@@ -1213,7 +1367,21 @@
 
   <script>
     const LIVE_JSON_URL = "./data/nara_2026_27_live.json";
-    const AUTO_REFRESH_MS = 180000; // 3分おきに自動チェック
+    const AUTO_REFRESH_MS = 180000;
+
+    // 次節（第22節）対戦カード
+    const NEXT_ROUND_FIXTURES = [
+      { id: "f1", home: "FC琉球", away: "奈良クラブ", isNara: true },
+      { id: "f2", home: "レイラック滋賀FC", away: "AC長野パルセイロ" },
+      { id: "f3", home: "ギラヴァンツ北九州", away: "福島ユナイテッドFC" },
+      { id: "f4", home: "ザスパ群馬", away: "ガイナーレ鳥取" },
+      { id: "f5", home: "FC大阪", away: "SC相模原" },
+      { id: "f6", home: "ロアッソ熊本", away: "ツエーゲン金沢" },
+      { id: "f7", home: "栃木SC", away: "FC岐阜" },
+      { id: "f8", home: "高知ユナイテッドSC", away: "レノファ山口FC" },
+      { id: "f9", home: "鹿児島ユナイテッドFC", away: "松本山雅FC" },
+      { id: "f10", home: "カマタマーレ讃岐", away: "愛媛FC" }
+    ];
 
     const BLANK_DATA = {
       meta: {
@@ -1238,6 +1406,13 @@
     let sortField = "num";
     let sortAsc = true;
     let isSynced = false;
+
+    const simState = {
+      enabled: false,
+      naraPreset: "nara_win_2_0",
+      otherPreset: "draw_all",
+      customChoices: {}
+    };
 
     function formatClockHM(dateObj) {
       return `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
@@ -1299,6 +1474,248 @@
         return { rowClass: "zone-relegation", tagHtml: '<span class="club-tag rel">降格圏</span>' };
       }
       return { rowClass: "", tagHtml: "" };
+    }
+
+    function getActiveFixtures() {
+      const nextM = state.nextMatch;
+      if (nextM && nextM.home && nextM.away) {
+        const naraHome = (nextM.home || "").includes("奈良");
+        const naraAway = (nextM.away || "").includes("奈良");
+        if (naraHome || naraAway) {
+          const rest = NEXT_ROUND_FIXTURES.filter((f) => !f.isNara);
+          return [
+            { id: "f_nara", home: nextM.home, away: nextM.away, isNara: true },
+            ...rest
+          ];
+        }
+      }
+      return NEXT_ROUND_FIXTURES;
+    }
+
+    function getNaraScore(naraFixture) {
+      const isNaraHome = (naraFixture.home || "").includes("奈良");
+      if (simState.naraPreset === "nara_win_2_0") {
+        return isNaraHome ? { hs: 2, as: 0 } : { hs: 0, as: 2 };
+      }
+      if (simState.naraPreset === "nara_win_1_0") {
+        return isNaraHome ? { hs: 1, as: 0 } : { hs: 0, as: 1 };
+      }
+      if (simState.naraPreset === "draw_1_1") {
+        return { hs: 1, as: 1 };
+      }
+      if (simState.naraPreset === "nara_lose_0_1") {
+        return isNaraHome ? { hs: 0, as: 1 } : { hs: 1, as: 0 };
+      }
+      return { hs: 1, as: 1 };
+    }
+
+    function resolveOtherChoice(fixture, baseStandings) {
+      if (simState.customChoices[fixture.id]) {
+        return simState.customChoices[fixture.id];
+      }
+      if (simState.otherPreset === "draw_all") {
+        return "draw";
+      }
+
+      const naraRow = baseStandings.find((c) => (c.club || "").includes("奈良"));
+      const naraPts = naraRow ? naraRow.pts : 0;
+      const hRow = baseStandings.find(
+        (c) => (c.club || "").includes(fixture.home) || fixture.home.includes(c.club || "")
+      );
+      const aRow = baseStandings.find(
+        (c) => (c.club || "").includes(fixture.away) || fixture.away.includes(c.club || "")
+      );
+
+      const hRival = hRow && hRow.pts >= naraPts - 4;
+      const aRival = aRow && aRow.pts >= naraPts - 4;
+
+      if (simState.otherPreset === "rival_lose") {
+        if (hRival && !aRival) return "away";
+        if (aRival && !hRival) return "home";
+        return "draw";
+      }
+      if (simState.otherPreset === "rival_win") {
+        if (hRival && !aRival) return "home";
+        if (aRival && !hRival) return "away";
+        return "home";
+      }
+      return "draw";
+    }
+
+    function choiceToScore(choice) {
+      if (choice === "home") return { hs: 2, as: 0 };
+      if (choice === "away") return { hs: 0, as: 2 };
+      return { hs: 1, as: 1 };
+    }
+
+    function computeSimulatedStandings(baseStandings) {
+      const cloned = (baseStandings || []).map((row) => ({
+        ...row,
+        baseRank: row.rank
+      }));
+
+      const findClub = (name) =>
+        cloned.find((c) => (c.club || "").includes(name) || name.includes(c.club || ""));
+
+      const fixtures = getActiveFixtures();
+      fixtures.forEach((f) => {
+        const sc = f.isNara
+          ? getNaraScore(f)
+          : choiceToScore(resolveOtherChoice(f, cloned));
+        const hClub = findClub(f.home);
+        const aClub = findClub(f.away);
+        if (!hClub || !aClub) return;
+
+        hClub.played += 1;
+        aClub.played += 1;
+        hClub.gf += sc.hs;
+        hClub.ga += sc.as;
+        hClub.gd = hClub.gf - hClub.ga;
+        aClub.gf += sc.as;
+        aClub.ga += sc.hs;
+        aClub.gd = aClub.gf - aClub.ga;
+
+        if (sc.hs > sc.as) {
+          hClub.pts += 3;
+          hClub.w += 1;
+          aClub.l += 1;
+        } else if (sc.hs < sc.as) {
+          aClub.pts += 3;
+          aClub.w += 1;
+          hClub.l += 1;
+        } else {
+          hClub.pts += 1;
+          aClub.pts += 1;
+          hClub.d += 1;
+          aClub.d += 1;
+        }
+      });
+
+      cloned.sort((a, b) => {
+        if (b.pts !== a.pts) return b.pts - a.pts;
+        if (b.gd !== a.gd) return b.gd - a.gd;
+        return b.gf - a.gf;
+      });
+
+      return cloned.map((row, idx) => ({
+        ...row,
+        rank: idx + 1,
+        diff: row.baseRank - (idx + 1)
+      }));
+    }
+
+    function renderDiffBadge(diff) {
+      if (!simState.enabled || typeof diff !== "number") return "";
+      if (diff > 0) return `<span class="diff-badge diff-up">↑${diff}</span>`;
+      if (diff < 0) return `<span class="diff-badge diff-down">↓${Math.abs(diff)}</span>`;
+      return `<span class="diff-badge diff-same">→</span>`;
+    }
+
+    function renderSimulator(baseStandings, simStandings) {
+      const container = document.getElementById("sim-container");
+      if (!container || !baseStandings || baseStandings.length === 0) {
+        if (container) container.innerHTML = "";
+        return;
+      }
+
+      const naraBefore = baseStandings.find((c) => (c.club || "").includes("奈良"));
+      const naraAfter = simStandings.find((c) => (c.club || "").includes("奈良"));
+      const hasCustom = Object.keys(simState.customChoices).length > 0;
+      const fixtures = getActiveFixtures();
+      const roundLabel = (state.nextMatch && state.nextMatch.sec) || "次節";
+
+      const summaryHtml =
+        simState.enabled && naraBefore && naraAfter
+          ? `
+          <div class="sim-summary">
+            <div>
+              奈良クラブ：<strong>${naraBefore.rank}位</strong>（勝点${naraBefore.pts}）
+              → <strong>${naraAfter.rank}位</strong>（勝点${naraAfter.pts}）
+            </div>
+            <div>${renderDiffBadge(naraAfter.diff)}</div>
+          </div>`
+          : "";
+
+      const otherRowsHtml = fixtures
+        .filter((f) => !f.isNara)
+        .map((f) => {
+          const cur = resolveOtherChoice(f, baseStandings);
+          return `
+          <div class="sim-fixture-row">
+            <div class="sim-fixture-name">${f.home} vs ${f.away}</div>
+            <select class="sim-select" data-fid="${f.id}">
+              <option value="home" ${cur === "home" ? "selected" : ""}>ホーム勝</option>
+              <option value="draw" ${cur === "draw" ? "selected" : ""}>引分</option>
+              <option value="away" ${cur === "away" ? "selected" : ""}>アウェイ勝</option>
+            </select>
+          </div>`;
+        })
+        .join("");
+
+      container.innerHTML = `
+        <div class="sim-box" id="sim-box">
+          <div class="sim-top">
+            <div class="sim-heading">順位変動シミュレーター（${roundLabel}）</div>
+            <button type="button" class="sim-toggle-btn ${simState.enabled ? "active" : ""}" id="sim-toggle-btn">
+              ${simState.enabled ? "反映中（解除）" : "シミュレーション開始"}
+            </button>
+          </div>
+          ${summaryHtml}
+          <div class="sim-label">奈良クラブの想定結果</div>
+          <div class="sim-grid">
+            <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_2_0" ? "selected-nara" : ""}" data-nara="nara_win_2_0">奈良 勝利 (2-0)</button>
+            <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_1_0" ? "selected-nara" : ""}" data-nara="nara_win_1_0">奈良 勝利 (1-0)</button>
+            <button type="button" class="sim-chip ${simState.naraPreset === "draw_1_1" ? "selected-nara" : ""}" data-nara="draw_1_1">引き分け (1-1)</button>
+            <button type="button" class="sim-chip ${simState.naraPreset === "nara_lose_0_1" ? "selected-nara" : ""}" data-nara="nara_lose_0_1">奈良 敗戦 (0-1)</button>
+          </div>
+          <div class="sim-label">他会場の条件（プリセット / 各試合個別）</div>
+          <div class="sim-grid">
+            <button type="button" class="sim-chip ${simState.otherPreset === "draw_all" && !hasCustom ? "selected-other" : ""}" data-other="draw_all">他会場：全試合引分</button>
+            <button type="button" class="sim-chip ${simState.otherPreset === "rival_lose" && !hasCustom ? "selected-other" : ""}" data-other="rival_lose">ライバル不利（好都合）</button>
+            <button type="button" class="sim-chip ${simState.otherPreset === "rival_win" && !hasCustom ? "selected-other" : ""}" data-other="rival_win">ライバル勝利（厳しめ）</button>
+            <button type="button" class="sim-chip" id="sim-clear-custom">個別指定クリア</button>
+          </div>
+          <div class="sim-fixtures">${otherRowsHtml}</div>
+        </div>
+      `;
+
+      document.getElementById("sim-toggle-btn")?.addEventListener("click", () => {
+        simState.enabled = !simState.enabled;
+        renderStandings();
+      });
+
+      container.querySelectorAll("[data-nara]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          simState.naraPreset = btn.getAttribute("data-nara");
+          simState.enabled = true;
+          renderStandings();
+        });
+      });
+
+      container.querySelectorAll("[data-other]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          simState.otherPreset = btn.getAttribute("data-other");
+          simState.customChoices = {};
+          simState.enabled = true;
+          renderStandings();
+        });
+      });
+
+      document.getElementById("sim-clear-custom")?.addEventListener("click", () => {
+        simState.customChoices = {};
+        renderStandings();
+      });
+
+      container.querySelectorAll(".sim-select").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const fid = sel.getAttribute("data-fid");
+          if (fid) {
+            simState.customChoices[fid] = sel.value;
+            simState.enabled = true;
+            renderStandings();
+          }
+        });
+      });
     }
 
     function renderLineupBlock(lineup) {
@@ -1445,7 +1862,6 @@
       renderTopicsCard();
       document.getElementById("round-badge").textContent = state.meta.roundLabel || "--";
 
-      // チーム成績KPI
       const kpiWrap = document.getElementById("team-kpi-wrap");
       const nara = (state.standings || []).find((r) => (r.club || "").includes("奈良"));
       if (nara) {
@@ -1463,7 +1879,6 @@
         kpiWrap.innerHTML = `<div class="empty-state">データ未取得です。右上の「↻ 更新」を押してください。</div>`;
       }
 
-      // 前節試合結果
       const prev = state.prevMatch;
       const prevBox = document.getElementById("prev-match-box");
       if (prev) {
@@ -1488,7 +1903,6 @@
         prevBox.innerHTML = `<div class="empty-state">試合結果データがありません</div>`;
       }
 
-      // 前節MOM
       const mom = state.manOfTheMatch;
       const momBox = document.getElementById("mom-box");
       if (mom) {
@@ -1508,7 +1922,6 @@
         momBox.innerHTML = `<div class="empty-state">MOM情報はありません</div>`;
       }
 
-      // 前節ハイライト
       const hlWrap = document.getElementById("highlight-wrap");
       if (prev && prev.highlightYoutubeId) {
         document.getElementById("highlight-round-label").textContent = `${prev.sec || ""} ハイライト`;
@@ -1533,7 +1946,6 @@
         hlWrap.innerHTML = `<div class="empty-state">ハイライト動画は未登録です</div>`;
       }
 
-      // 次節予定
       const next = state.nextMatch;
       const nextBox = document.getElementById("next-match-box");
       if (next) {
@@ -1558,19 +1970,28 @@
     function renderStandings() {
       document.getElementById("standings-round").textContent = state.meta.roundLabel || "--";
       const wrap = document.getElementById("standings-table-wrap");
-      if (!state.standings || state.standings.length === 0) {
+      const baseStandings = state.standings || [];
+
+      if (baseStandings.length === 0) {
+        document.getElementById("sim-container").innerHTML = "";
         wrap.innerHTML = `<div class="empty-state">順位表データ未取得です。「↻ 更新」を押してください。</div>`;
         return;
       }
 
-      const rowsHtml = state.standings.map((r) => {
+      const simStandings = simState.enabled
+        ? computeSimulatedStandings(baseStandings)
+        : baseStandings;
+
+      renderSimulator(baseStandings, simStandings);
+
+      const rowsHtml = simStandings.map((r) => {
         const isNara = (r.club || "").includes("奈良");
         const gd = r.gd > 0 ? `+${r.gd}` : `${r.gd}`;
         const zone = getRankZone(r.rank);
         const rowClasses = [zone.rowClass, isNara ? "nara-row" : ""].filter(Boolean).join(" ");
         return `
           <tr class="${rowClasses}">
-            <td><span class="rank-badge">${r.rank}</span></td>
+            <td><span class="rank-badge">${r.rank}</span>${renderDiffBadge(r.diff)}</td>
             <td class="col-club">${r.club}${zone.tagHtml}</td>
             <td><strong>${r.pts}</strong></td>
             <td>${r.played}</td>
@@ -1793,7 +2214,6 @@
       renderAll();
     }
 
-    // タブ切り替え
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
@@ -1804,7 +2224,6 @@
       });
     });
 
-    // ポジションフィルター
     document.querySelectorAll("#pos-filter-row .chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         document.querySelectorAll("#pos-filter-row .chip").forEach((c) => c.classList.remove("active"));
@@ -1814,7 +2233,6 @@
       });
     });
 
-    // ソート切り替え
     document.querySelectorAll("#sort-chip-row .chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         const nextField = chip.dataset.sort;
@@ -1829,16 +2247,13 @@
       });
     });
 
-    // 選手検索
     document.getElementById("player-search").addEventListener("input", (e) => {
       searchQuery = e.target.value;
       renderPlayers();
     });
 
-    // 更新ボタンイベント
     document.getElementById("btn-refresh").addEventListener("click", () => loadLiveData(true));
 
-    // 初期描画＆最新JSON同期
     renderAll();
     loadLiveData(false);
     setInterval(() => loadLiveData(false), AUTO_REFRESH_MS);
