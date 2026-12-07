@@ -173,7 +173,7 @@ def normalize_name(name: str) -> str:
 
 
 def get_name_aliases(full_name: str) -> list[str]:
-    """フルネームとJリーグ短縮登録名（例: オラスンカンミ アブドゥルワヒード ダヨ -> オラスンカンミ）の候補を生成"""
+    """フルネームとJリーグ短縮登録名（例: オラスンカンミ アブドゥルワヒード -> オラスンカンミ）の候補を生成"""
     norm_full = normalize_name(full_name)
     aliases = [norm_full] if norm_full else []
     raw_norm = unicodedata.normalize("NFKC", full_name or "").strip()
@@ -390,7 +390,11 @@ def parse_matches_from_html_soup(
     res_list: list[dict] = []
     up_list: list[dict] = []
 
-    for row_el in soup.select("tr, li, article"):
+    for row_el in soup.select("tr, li, article, div"):
+        # 子要素にも同一行が含まれる巨大コンテナは除外
+        if row_el.name == "div" and len(row_el.find_all(["tr", "li", "article"])) > 0:
+            continue
+
         txt = unicodedata.normalize("NFKC", re.sub(r"\s+", " ", row_el.get_text(" ", strip=True))).strip()
         if not txt or len(txt) > 360 or "奈良" not in txt:
             continue
@@ -422,7 +426,6 @@ def parse_matches_from_html_soup(
         )
         venue_str = m_venue.group(1) if m_venue else ""
 
-        # スコアあり（完了試合）の検出
         m_score = re.search(
             r"([^\s/・|｜()（）]{2,20})\s+(\d{1,2})\s*[-–−ー]\s*(\d{1,2})\s+([^\s/・|｜()（）]{2,20})",
             txt_clean,
@@ -450,7 +453,6 @@ def parse_matches_from_html_soup(
                 )
                 continue
 
-        # スコアなし（予定試合：vs / 対 / ー / 空白区切りで両クラブが並んでいるケース）
         m_vs = re.search(
             r"([^\s/・|｜()（）]{2,20})\s*(?:vs\.?|VS\.?|対|ー|－)\s*([^\s/・|｜()（）]{2,20})",
             txt_clean,
@@ -607,7 +609,6 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
                         }
                     )
 
-        # テーブル外（カード・リスト形式）にある後半戦日程も抽出
         extra_res, extra_up = parse_matches_from_html_soup(soup, season_start_year)
         club_results.extend(extra_res)
         club_upcoming.extend(extra_up)
@@ -810,9 +811,9 @@ def match_player_in_line(line_text: str, players: list[dict]) -> dict | None:
 
 
 def _parse_stat_table_for_players(
-    soup: BeautifulSoup, players: list[dict], prefer_minutes_col: bool = False
+    soup: BeautifulSoup, players: list[dict], is_football_lab: bool = False
 ) -> dict[str, tuple[int, int, int, int]]:
-    """テーブルヘッダーに基づき各選手の (出場, 先発, 途中出場, 得点) を抽出"""
+    """テーブルヘッダーに基づき各選手の (出場, 先発, 途中出場, 得点) を抽出（出場時間「分」の誤読を防止）"""
     stats_by_key: dict[str, tuple[int, int, int, int]] = {}
 
     for table in soup.select("table"):
@@ -823,7 +824,7 @@ def _parse_stat_table_for_players(
                 unicodedata.normalize("NFKC", c.get_text(" ", strip=True)).strip()
                 for c in hr.find_all(["th", "td"])
             ]
-            if any(("出場" in h or "先発" in h or "選手" in h) for h in ths):
+            if any(("出場" in h or "先発" in h or "得点" in h or "選手" in h) for h in ths):
                 headers = ths
                 break
 
@@ -835,7 +836,7 @@ def _parse_stat_table_for_players(
                 idx_starts = i
             elif ("途中" in h or "交代" in h) and idx_subs is None:
                 idx_subs = i
-            elif ("得点" in h or "ゴール" in h) and idx_goals is None:
+            elif ("得点" in h or "ゴール" in h) and "時間" not in h and idx_goals is None:
                 idx_goals = i
 
         for tr in table.select("tbody tr") or table.select("tr"):
@@ -864,7 +865,10 @@ def _parse_stat_table_for_players(
                 else:
                     subs = max(0, apps - starts)
                 if idx_goals is not None and idx_goals < len(cells):
-                    goals = to_int(cells[idx_goals], 0)
+                    g_cand = to_int(cells[idx_goals], 0)
+                    # 得点は通常0〜35の範囲（出場時間「分」との混同を防止）
+                    if 0 <= g_cand <= 35:
+                        goals = g_cand
             else:
                 nums: list[int] = []
                 passed_name = False
@@ -874,22 +878,21 @@ def _parse_stat_table_for_players(
                         continue
                     if passed_name and re.fullmatch(r"\d{1,4}", c):
                         val = int(c)
-                        if val <= 2500:
+                        if val <= 3000:
                             nums.append(val)
                 if len(nums) >= 2:
                     apps = nums[0]
                     starts = min(apps, nums[1]) if nums[1] <= 60 else apps
                     subs = max(0, apps - starts)
-                    # 得点列の推定（ゴール列は通常0〜30程度）
-                    small_tail = [n for n in nums[2:] if n <= 30]
-                    if prefer_minutes_col and len(nums) >= 3:
-                        # Football LAB: [出場, 先発, 出場時間, ...]
-                        for n in nums[3:]:
-                            if n <= 25:
-                                goals = n
-                                break
-                    elif small_tail:
-                        goals = small_tail[-1]
+                    # 300超や出場時間と思われる大きな数値は得点として扱わない
+                    small_goals = [n for n in nums[2:] if 0 <= n <= 30]
+                    if is_football_lab:
+                        # Football LABでは先発の次に出場時間（分）が来ることがあるため30以下の小数を優先
+                        if small_goals:
+                            goals = small_goals[0]
+                    else:
+                        if small_goals:
+                            goals = small_goals[-1]
                 elif len(nums) == 1:
                     apps = nums[0]
                     starts = apps
@@ -910,7 +913,7 @@ def fetch_jleague_player_table_stats(
     try:
         html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
         soup = BeautifulSoup(html, "html.parser")
-        return _parse_stat_table_for_players(soup, players, prefer_minutes_col=False)
+        return _parse_stat_table_for_players(soup, players, is_football_lab=False)
     except Exception as exc:
         print("J.League player table stats error:", exc)
         return {}
@@ -924,7 +927,7 @@ def fetch_football_lab_breakdown(
         try:
             html = fetch_html(url)
             soup = BeautifulSoup(html, "html.parser")
-            parsed = _parse_stat_table_for_players(soup, players, prefer_minutes_col=True)
+            parsed = _parse_stat_table_for_players(soup, players, is_football_lab=True)
             if len(parsed) >= 5:
                 return parsed
         except Exception as exc:
@@ -1065,6 +1068,11 @@ def fetch_jleague_official_match_tallies(
     return tallies, parsed_matches
 
 
+def sanitize_goal_value(val: int) -> int:
+    """出場時間（分）等の異常値を弾き、妥当な得点数（0〜35）のみ返す"""
+    return val if 0 <= val <= 35 else 0
+
+
 def merge_jleague_stats(
     players: list[dict],
     existing_players: list[dict] | None = None,
@@ -1092,6 +1100,13 @@ def merge_jleague_stats(
         flab_stat = flab_table.get(key)
         t_stat = match_tallies.get(key)
 
+        prev_goals = sanitize_goal_value(
+            to_int(str(prev_ep.get("goals", 0)), 0) if prev_ep else 0
+        )
+        t_goals = sanitize_goal_value(t_stat["goals"]) if t_stat else 0
+        jl_goals = sanitize_goal_value(jl_stat[3]) if jl_stat else 0
+        flab_goals = sanitize_goal_value(flab_stat[3]) if flab_stat else 0
+
         # 1. 各試合公式記録の直接集計が全試合分取れている場合
         if (
             parsed_matches >= completed_count
@@ -1102,13 +1117,12 @@ def merge_jleague_stats(
             p["apps"] = t_stat["apps"]
             p["starts"] = t_stat["starts"]
             p["subs"] = t_stat["subs"]
-            p["goals"] = max(t_stat["goals"], jl_stat[3] if jl_stat else 0)
+            p["goals"] = max(t_goals, jl_goals)
             continue
 
-        # 2. Football LAB の出場・先発・途中出場内訳を優先（出場と先発が明確に分かれているため）
+        # 2. Football LAB の出場・先発・途中出場内訳を優先
         if flab_stat and max_flab_apps >= max_jl_apps - 2:
-            apps, starts, subs, flab_g = flab_stat
-            # 直近節でJリーグ公式出場数が増えている場合は途中出場として補完
+            apps, starts, subs, _ = flab_stat
             if jl_stat and jl_stat[0] > apps:
                 diff = jl_stat[0] - apps
                 apps = jl_stat[0]
@@ -1119,34 +1133,30 @@ def merge_jleague_stats(
             p["apps"] = apps
             p["starts"] = min(apps, starts)
             p["subs"] = max(0, apps - p["starts"])
-            p["goals"] = max(
-                flab_g,
-                jl_stat[3] if jl_stat else 0,
-                t_stat["goals"] if t_stat else 0,
-            )
+            p["goals"] = max(flab_goals, jl_goals, t_goals)
             continue
 
         # 3. Jリーグ公式選手テーブル
         if jl_stat:
-            apps, starts, subs, jl_g = jl_stat
+            apps, starts, subs, _ = jl_stat
             if t_stat and t_stat["subs"] > subs and apps == starts and apps < completed_count:
                 apps += 1
                 subs += 1
             p["apps"] = apps
             p["starts"] = min(apps, starts)
             p["subs"] = max(0, apps - p["starts"])
-            p["goals"] = max(jl_g, t_stat["goals"] if t_stat else 0)
+            p["goals"] = max(jl_goals, t_goals)
             continue
 
-        # 4. 試合集計側の個別選手データ（例: オラスンカンミ選手の途中出場）
+        # 4. 試合集計側の個別選手データ
         if t_stat and t_stat["apps"] > 0:
             p["apps"] = t_stat["apps"]
             p["starts"] = t_stat["starts"]
             p["subs"] = t_stat["subs"]
-            p["goals"] = t_stat["goals"]
+            p["goals"] = t_goals
             continue
 
-        # 5. 前回保存データの維持
+        # 5. 前回保存データの維持（異常値だったgoalsはサニタイズ）
         if prev_ep:
             apps = to_int(str(prev_ep.get("apps", 0)), 0)
             starts = min(apps, to_int(str(prev_ep.get("starts", 0)), 0))
@@ -1154,7 +1164,7 @@ def merge_jleague_stats(
             p["apps"] = apps
             p["starts"] = starts
             p["subs"] = subs
-            p["goals"] = to_int(str(prev_ep.get("goals", 0)), 0)
+            p["goals"] = prev_goals
 
     return players
 
