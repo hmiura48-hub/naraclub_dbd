@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#011d64" />
-  <title>奈良クラブ | 2026/27 J3 DASHBOARD</title>
+  <title>奈良クラブ | 明治安田J3 DASHBOARD</title>
   <style>
     :root {
       --nara-blue: #011d64;
@@ -405,7 +405,7 @@
       margin-right: 4px;
     }
 
-    /* TOPICS カード（見どころ / 交代・警告 / チーム最新情報） */
+    /* TOPICS カード */
     .topics-card {
       display: none;
     }
@@ -1059,7 +1059,7 @@
         />
         <div>
           <h1 class="title">奈良クラブ</h1>
-          <p class="subtitle">2026/27 明治安田J3リーグ</p>
+          <p id="season-subtitle" class="subtitle">明治安田J3リーグ</p>
         </div>
       </div>
       <div class="header-actions">
@@ -1075,7 +1075,7 @@
   <main class="container">
     <!-- メイン画面（ホーム） -->
     <section id="view-home" class="view active">
-      <!-- 試合開催日のスポナビ速報カード（前半◯分 / AT◯分 / スコア） -->
+      <!-- 試合開催日の速報カード（前半◯分 / AT◯分 / スコア） -->
       <div id="live-match-card" class="card live-hero-card"></div>
 
       <!-- TOPICS（試合前：見どころ / 試合中：交代・警告・得点 / 非開催日：チーム最新情報） -->
@@ -1148,7 +1148,7 @@
     <section id="view-players" class="view">
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">所属選手・個人成績（2026/27）</h2>
+          <h2 class="card-title" id="players-card-title">所属選手・個人成績</h2>
           <span class="card-meta" id="player-count-meta">0名</span>
         </div>
 
@@ -1184,7 +1184,7 @@
     <section id="view-schedule" class="view">
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">試合日程・会場（2026/27）</h2>
+          <h2 class="card-title" id="schedule-card-title">試合日程・会場</h2>
           <span class="card-meta">J3リーグ</span>
         </div>
         <div id="schedule-list-wrap"></div>
@@ -1217,7 +1217,7 @@
 
     const BLANK_DATA = {
       meta: {
-        season: "2026/27",
+        season: "",
         roundLabel: "",
         source: "未同期（右上の「↻ 更新」で最新データを取得）"
       },
@@ -1238,6 +1238,43 @@
     let sortField = "num";
     let sortAsc = true;
     let isSynced = false;
+
+    function formatClockHM(dateObj) {
+      return `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function syncSourceClock(sourceText, syncClockHM) {
+      if (!sourceText) return `自動更新: 同期完了（${syncClockHM} JST）`;
+      if (/（\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}\s*JST）/.test(sourceText)) {
+        return sourceText.replace(
+          /（\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}\s*JST）/,
+          `（${syncClockHM} JST）`
+        );
+      }
+      if (/（\d{2}:\d{2}\s*JST）/.test(sourceText)) {
+        return sourceText.replace(/（\d{2}:\d{2}\s*JST）/, `（${syncClockHM} JST）`);
+      }
+      return `${sourceText}（${syncClockHM} JST）`;
+    }
+
+    function applySeasonLabels(seasonStr) {
+      const s = (seasonStr || "").trim();
+      const subtitleEl = document.getElementById("season-subtitle");
+      const playersTitleEl = document.getElementById("players-card-title");
+      const scheduleTitleEl = document.getElementById("schedule-card-title");
+
+      if (s) {
+        subtitleEl.textContent = `${s} 明治安田J3リーグ`;
+        playersTitleEl.textContent = `所属選手・個人成績（${s}）`;
+        scheduleTitleEl.textContent = `試合日程・会場（${s}）`;
+        document.title = `奈良クラブ | ${s} J3 DASHBOARD`;
+      } else {
+        subtitleEl.textContent = "明治安田J3リーグ";
+        playersTitleEl.textContent = "所属選手・個人成績";
+        scheduleTitleEl.textContent = "試合日程・会場";
+        document.title = "奈良クラブ | 明治安田J3 DASHBOARD";
+      }
+    }
 
     function getOutcome(m) {
       if (!m || typeof m.hs !== "number" || typeof m.as !== "number") {
@@ -1338,7 +1375,7 @@
         : "";
 
       const extLinkHtml = lm.url
-        ? `<a class="live-ext-link" href="${lm.url}" target="_blank" rel="noopener noreferrer">スポナビ速報で見る ↗</a>`
+        ? `<a class="live-ext-link" href="${lm.url}" target="_blank" rel="noopener noreferrer">公式・速報ページで見る ↗</a>`
         : "";
 
       card.classList.add("active");
@@ -1701,6 +1738,7 @@
     }
 
     function renderAll() {
+      applySeasonLabels(state.meta.season);
       document.getElementById("data-source").textContent = state.meta.source || "";
       renderHome();
       renderStandings();
@@ -1717,20 +1755,22 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
 
+        const now = new Date();
+        const syncClockHM = formatClockHM(now);
+        const rawSource = json.meta?.source || "Sportsnavi / Jリーグ公式 / クラブ公式 同期済";
+
         state = {
           ...structuredClone(BLANK_DATA),
           ...json,
           meta: {
             ...BLANK_DATA.meta,
             ...(json.meta || {}),
-            source: json.meta?.source || "Sportsnavi / Jリーグ公式 / クラブ公式 同期済"
+            source: syncSourceClock(rawSource, syncClockHM)
           }
         };
         isSynced = true;
 
-        const now = new Date();
-        document.getElementById("synced-time").textContent =
-          `同期: ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        document.getElementById("synced-time").textContent = `同期: ${syncClockHM}`;
 
         if (isManual && btn) {
           btn.textContent = "✓ 最新化完了";
