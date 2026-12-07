@@ -77,10 +77,21 @@ SCHEDULE_MASTERS_BY_SEASON: dict[str, list[dict]] = {
         {"sec": "第37節", "date": "5月15日(土) 18:00", "home": "SC相模原", "away": "奈良クラブ", "venue": "ギオンス"},
         {"sec": "第38節", "date": "5月23日(日) 18:00", "home": "奈良クラブ", "away": "栃木SC", "venue": "ロートF"},
     ],
-    # "2027/28": [
-    #     {"sec": "第1節", "date": "...", "home": "...", "away": "...", "venue": "..."},
-    # ],
 }
+
+# 次節の他会場フォールバック（スクレイピングで同一節の10試合が揃わない場合の補助）
+DEFAULT_NEXT_ROUND_FIXTURES: list[dict] = [
+    {"id": "f1", "home": "FC琉球", "away": "奈良クラブ", "isNara": True},
+    {"id": "f2", "home": "レイラック滋賀FC", "away": "AC長野パルセイロ", "isNara": False},
+    {"id": "f3", "home": "ギラヴァンツ北九州", "away": "福島ユナイテッドFC", "isNara": False},
+    {"id": "f4", "home": "ザスパ群馬", "away": "ガイナーレ鳥取", "isNara": False},
+    {"id": "f5", "home": "FC大阪", "away": "SC相模原", "isNara": False},
+    {"id": "f6", "home": "ロアッソ熊本", "away": "ツエーゲン金沢", "isNara": False},
+    {"id": "f7", "home": "栃木SC", "away": "FC岐阜", "isNara": False},
+    {"id": "f8", "home": "高知ユナイテッドSC", "away": "レノファ山口FC", "isNara": False},
+    {"id": "f9", "home": "鹿児島ユナイテッドFC", "away": "松本山雅FC", "isNara": False},
+    {"id": "f10", "home": "カマタマーレ讃岐", "away": "愛媛FC", "isNara": False},
+]
 
 PREFECTURES = (
     "北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|"
@@ -577,6 +588,130 @@ def fetch_sponavi_all_nara_matches(season_start_year: int) -> tuple[list[dict], 
     return sp_results, sp_upcoming
 
 
+def fetch_round_fixtures_all_j3(
+    next_match: dict | None,
+    season_start_year: int,
+    standings: list[dict] | None = None,
+) -> tuple[str, list[dict]]:
+    """次節（nextMatchの節番号）の全J3対戦カードを取得し、節が変わっても自動追従する"""
+    target_sec = (next_match or {}).get("sec") or ""
+    m_sec_num = re.search(r"(\d{1,2})", target_sec)
+    target_sec_num = int(m_sec_num.group(1)) if m_sec_num else None
+
+    if not target_sec and standings:
+        played_vals = [int(r.get("played", 0)) for r in standings if isinstance(r, dict)]
+        if played_vals:
+            max_played = max(played_vals)
+            if max_played > 0:
+                target_sec_num = max_played + 1
+                target_sec = f"第{target_sec_num}節"
+
+    collected_pairs: list[tuple[str, str]] = []
+    seen_pairs: set[tuple[str, str]] = set()
+
+    def add_pair(h_raw: str, a_raw: str) -> None:
+        h_c = clean_club_name(h_raw)
+        a_c = clean_club_name(a_raw)
+        if not (is_valid_j3_club(h_c) and is_valid_j3_club(a_c)) or h_c == a_c:
+            return
+        pair = (h_c, a_c)
+        if pair not in seen_pairs:
+            seen_pairs.add(pair)
+            collected_pairs.append(pair)
+
+    candidate_urls = [
+        f"{JLEAGUE_SEARCH_BASE_URL}?startdate={season_start_year}-07-01&enddate={season_start_year + 1}-06-30&period=custom",
+        *SPONAVI_JLEAGUE_URLS,
+    ]
+
+    for url in candidate_urls:
+        if len(collected_pairs) >= 10:
+            break
+        try:
+            html = fetch_html(url)
+            if not is_valid_page_html(html):
+                continue
+            soup = BeautifulSoup(html, "html.parser")
+
+            for row_el in soup.select("tr, li, article, div"):
+                if row_el.name == "div" and len(row_el.find_all(["tr", "li", "article"])) > 0:
+                    continue
+                txt = unicodedata.normalize(
+                    "NFKC", re.sub(r"\s+", " ", row_el.get_text(" ", strip=True))
+                ).strip()
+                if not txt or len(txt) > 360:
+                    continue
+                if any(cup in txt for cup in ["ルヴァン", "天皇杯", "プレーオフ", "予選"]):
+                    continue
+
+                if target_sec_num is not None:
+                    row_sec_m = re.search(r"第(\d{1,2})節", txt)
+                    if row_sec_m and int(row_sec_m.group(1)) != target_sec_num:
+                        continue
+
+                txt_clean = re.sub(r"(?:20)?\d{2}[/.-]\d{1,2}[/.-]\d{1,2}", " ", txt)
+                txt_clean = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", txt_clean)
+                txt_clean = re.sub(r"第\d{1,2}節", " ", txt_clean)
+
+                m_vs = re.search(
+                    r"([^\s/・|｜()（）]{2,20})\s*(?:vs\.?|VS\.?|対|ー|－)\s*([^\s/・|｜()（）]{2,20})",
+                    txt_clean,
+                )
+                if m_vs:
+                    add_pair(m_vs.group(1), m_vs.group(2))
+                    if len(collected_pairs) >= 10:
+                        break
+        except Exception:
+            continue
+
+    fixtures: list[dict] = []
+    has_nara = False
+
+    for idx, (h_c, a_c) in enumerate(collected_pairs[:10], start=1):
+        is_nara = ("奈良" in h_c) or ("奈良" in a_c)
+        if is_nara:
+            has_nara = True
+        fixtures.append(
+            {
+                "id": f"f{idx}",
+                "home": h_c,
+                "away": a_c,
+                "isNara": is_nara,
+            }
+        )
+
+    if next_match and next_match.get("home") and next_match.get("away"):
+        n_home = clean_club_name(next_match["home"])
+        n_away = clean_club_name(next_match["away"])
+        if ("奈良" in n_home or "奈良" in n_away) and not has_nara:
+            fixtures.insert(
+                0,
+                {
+                    "id": "f_nara",
+                    "home": n_home,
+                    "away": n_away,
+                    "isNara": True,
+                },
+            )
+            fixtures = fixtures[:10]
+
+    if len(fixtures) < 2:
+        fallback = [dict(item) for item in DEFAULT_NEXT_ROUND_FIXTURES]
+        if next_match and next_match.get("home") and next_match.get("away"):
+            n_home = clean_club_name(next_match["home"])
+            n_away = clean_club_name(next_match["away"])
+            if "奈良" in n_home or "奈良" in n_away:
+                others = [item for item in fallback if not item.get("isNara")]
+                fixtures = [
+                    {"id": "f_nara", "home": n_home, "away": n_away, "isNara": True},
+                    *others[:9],
+                ]
+        else:
+            fixtures = fallback
+
+    return target_sec, fixtures
+
+
 def _apply_master_schedule(
     master_list: list[dict],
     scraped_results: list[dict],
@@ -721,7 +856,6 @@ def fetch_j3_matches(
     all_scraped_results = club_results + jl_results + sp_results
     all_scraped_upcoming = club_upcoming + jl_upcoming + sp_upcoming
 
-    # 該当シーズンの全節マスターが登録されている場合はマスターをベースに結果のみ反映
     master_list = SCHEDULE_MASTERS_BY_SEASON.get(season_label)
     if master_list:
         return _apply_master_schedule(
@@ -1722,6 +1856,8 @@ def main() -> None:
         data["upcoming"] = []
         data["prevMatch"] = None
         data["nextMatch"] = None
+        data["nextRoundSec"] = ""
+        data["nextRoundFixtures"] = []
         data["manOfTheMatch"] = None
         data["players"] = []
         data["meta"]["roundLabel"] = f"{season_info['label']} 開幕前"
@@ -1773,6 +1909,20 @@ def main() -> None:
             status_notes.append(f"J3(完了{len(results)}・予定{len(upcoming)})")
     except Exception:
         status_notes.append("J3日程エラー")
+
+    try:
+        round_sec, round_fixtures = fetch_round_fixtures_all_j3(
+            data.get("nextMatch"),
+            season_info["start_year"],
+            data.get("standings"),
+        )
+        if round_fixtures:
+            data["nextRoundSec"] = round_sec
+            data["nextRoundFixtures"] = round_fixtures
+    except Exception:
+        if not data.get("nextRoundFixtures"):
+            data["nextRoundSec"] = (data.get("nextMatch") or {}).get("sec", "第22節")
+            data["nextRoundFixtures"] = [dict(item) for item in DEFAULT_NEXT_ROUND_FIXTURES]
 
     try:
         team_url = discover_season_page_url(
