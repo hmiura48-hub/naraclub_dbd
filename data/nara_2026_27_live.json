@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/08 00:38 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/08 01:17 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -944,5 +944,68 @@
         "url": "https://naraclub.jp/archives/72410"
       }
     ]
-  }
+  },
+  "nextRoundSec": "第22節",
+  "nextRoundFixtures": [
+    {
+      "id": "f_nara",
+      "home": "FC琉球",
+      "away": "奈良クラブ",
+      "isNara": true
+    },
+    {
+      "id": "f2",
+      "home": "レイラック滋賀FC",
+      "away": "AC長野パルセイロ",
+      "isNara": false
+    },
+    {
+      "id": "f3",
+      "home": "ギラヴァンツ北九州",
+      "away": "福島ユナイテッドFC",
+      "isNara": false
+    },
+    {
+      "id": "f4",
+      "home": "ザスパ群馬",
+      "away": "ガイナーレ鳥取",
+      "isNara": false
+    },
+    {
+      "id": "f5",
+      "home": "FC大阪",
+      "away": "SC相模原",
+      "isNara": false
+    },
+    {
+      "id": "f6",
+      "home": "ロアッソ熊本",
+      "away": "ツエーゲン金沢",
+      "isNara": false
+    },
+    {
+      "id": "f7",
+      "home": "栃木SC",
+      "away": "FC岐阜",
+      "isNara": false
+    },
+    {
+      "id": "f8",
+      "home": "高知ユナイテッドSC",
+      "away": "レノファ山口FC",
+      "isNara": false
+    },
+    {
+      "id": "f9",
+      "home": "鹿児島ユナイテッドFC",
+      "away": "松本山雅FC",
+      "isNara": false
+    },
+    {
+      "id": "f10",
+      "home": "カマタマーレ讃岐",
+      "away": "愛媛FC",
+      "isNara": false
+    }
+  ]
 }
