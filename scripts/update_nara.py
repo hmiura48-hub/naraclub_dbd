@@ -124,6 +124,23 @@ def clean_date_text(raw_date: str, raw_ko: str) -> str:
     return d
 
 
+def date_sort_tuple(date_str: str) -> tuple[int, int, int, int]:
+    """2026/27シーズン（8月〜翌6月）基準で日付をソートキー化"""
+    s = unicodedata.normalize("NFKC", date_str or "")
+    m = re.search(r"(\d{1,2})/(\d{1,2})", s)
+    if not m:
+        m = re.search(r"(\d{1,2})月(\d{1,2})日", s)
+    if not m:
+        return (99, 99, 99, 99)
+    month = int(m.group(1))
+    day = int(m.group(2))
+    season_order = 0 if month >= 7 else 1
+    m_ko = re.search(r"\b(\d{1,2}):(\d{2})\b", s)
+    hh = int(m_ko.group(1)) if m_ko else 0
+    mm = int(m_ko.group(2)) if m_ko else 0
+    return (season_order, month, day, hh * 60 + mm)
+
+
 def fetch_j3_standings() -> list[dict]:
     html = fetch_html(STANDINGS_URL)
     soup = BeautifulSoup(html, "html.parser")
@@ -171,7 +188,7 @@ def fetch_j3_standings() -> list[dict]:
 
 def parse_match_card(match_text: str) -> tuple[str, str]:
     cleaned = unicodedata.normalize("NFKC", re.sub(r"\s+", " ", match_text or "")).strip()
-    parts = re.split(r"\s+(?:vs|VS|ー|-)\s+", cleaned, maxsplit=1)
+    parts = re.split(r"\s+(?:vs\.?|VS\.?|ー|-)\s+", cleaned, maxsplit=1)
     if len(parts) == 2:
         return parts[0].strip(), parts[1].strip()
     return cleaned, "奈良クラブ"
@@ -185,47 +202,108 @@ def parse_score(score_text: str) -> tuple[int, int] | None:
     return int(m.group(1)), int(m.group(2))
 
 
-def fetch_jleague_day_upcoming(existing_upcoming: list[dict]) -> list[dict]:
-    """Jリーグ公式の奈良クラブ日程ページから未開催試合（2月以降含む）を補完取得"""
+def fetch_jleague_day_upcoming(
+    existing_upcoming: list[dict], completed_results: list[dict]
+) -> list[dict]:
+    """Jリーグ公式の奈良クラブ日程ページから未開催試合（2月以降含む）を網羅的に抽出"""
+    completed_secs = {
+        int(re.search(r"(\d+)", r.get("sec") or "").group(1))
+        for r in (completed_results or [])
+        if re.search(r"(\d+)", r.get("sec") or "")
+    }
+    completed_dates = set()
+    for r in completed_results or []:
+        m_d = re.search(r"(\d{1,2}/\d{1,2})", unicodedata.normalize("NFKC", r.get("date") or ""))
+        if m_d:
+            completed_dates.add(m_d.group(1))
+
     extra_items: list[dict] = []
     try:
         html = fetch_html(JLEAGUE_NARA_DAY_URL)
         if not is_valid_page_html(html):
-            return []
+            return existing_upcoming or []
         soup = BeautifulSoup(html, "html.parser")
         seen_keys: set[str] = set()
 
-        for tr in soup.select("table tr, li, div.match-item, article"):
-            txt = unicodedata.normalize("NFKC", re.sub(r"\s+", " ", tr.get_text(" ", strip=True))).strip()
-            if not txt or ("奈良" not in txt and "ＦＣ琉球" not in txt and "FC琉球" not in txt):
+        # ページ全体をテキストブロック・要素単位で走査し、日付＋対戦カードを含むブロックを抽出
+        candidates = []
+        for el in soup.select("tr, li, article, section, div, a"):
+            txt = unicodedata.normalize("NFKC", re.sub(r"\s+", " ", el.get_text(" ", strip=True))).strip()
+            if not txt or len(txt) > 350:
+                continue
+            if "奈良" not in txt:
                 continue
             if any(cup in txt for cup in ["ルヴァン", "天皇杯", "予選"]):
                 continue
-            # すでにスコア確定済みの行はスキップ
-            if re.search(r"\b\d+\s*[-–−ー]\s*\d+\b", txt):
+            # 子要素にも同じ試合テキストがある親コンテナは除外
+            child_matches = [
+                c
+                for c in el.find_all(["tr", "li", "article", "div", "a"])
+                if "奈良" in unicodedata.normalize("NFKC", c.get_text(" ", strip=True))
+                and re.search(r"\d{1,2}/\d{1,2}", unicodedata.normalize("NFKC", c.get_text(" ", strip=True)))
+            ]
+            if child_matches:
+                continue
+            candidates.append(txt)
+
+        for txt in candidates:
+            m_date = re.search(
+                r"(\d{1,2}/\d{1,2}(?:\s*\([月火水木金土日]\))?(?:\s+\d{1,2}:\d{2})?)",
+                txt,
+            )
+            if not m_date:
+                continue
+            date_str = re.sub(r"\s+", " ", m_date.group(1)).strip()
+            m_md = re.search(r"(\d{1,2}/\d{1,2})", date_str)
+            md_only = m_md.group(1) if m_md else ""
+            if md_only and md_only in completed_dates:
+                continue
+
+            # スコア表記（例: 2 - 1, 0-0）が含まれる完了試合は除外
+            txt_no_date = txt.replace(date_str, " ")
+            txt_no_date = re.sub(r"\b\d{1,2}:\d{2}\b", " ", txt_no_date)
+            if re.search(r"\b\d{1,2}\s*[-–−ー]\s*\d{1,2}\b", txt_no_date):
                 continue
 
             m_sec = re.search(r"第(\d{1,2})節", txt)
-            m_date = re.search(r"(\d{1,2}/\d{1,2}(?:\([月火水木金土日]\))?(?:\s+\d{1,2}:\d{2})?)", txt)
-            m_vs = re.search(r"([^\s/]+(?:FC|SC|AC|クラブ|琉球|讃岐|群馬|福島|松本|熊本|愛媛|鹿児島|鳥取|岐阜|金沢|滋賀|山口|長野|北九州|相模原|栃木)?)\s*(?:vs\.?|VS\.?|ー)\s*([^\s/]+(?:FC|SC|AC|クラブ|琉球|讃岐|群馬|福島|松本|熊本|愛媛|鹿児島|鳥取|岐阜|金沢|滋賀|山口|長野|北九州|相模原|栃木)?)", txt)
-
-            if not m_vs and not m_date:
+            sec_num = int(m_sec.group(1)) if m_sec else None
+            if sec_num is not None and sec_num in completed_secs:
                 continue
 
-            sec_str = f"第{m_sec.group(1)}節" if m_sec else ""
-            date_str = m_date.group(1).strip() if m_date else ""
-            home_str = m_vs.group(1).strip() if m_vs else "奈良クラブ"
-            away_str = m_vs.group(2).strip() if m_vs else ""
-            if "奈良" not in home_str and "奈良" not in away_str:
+            home_str = "奈良クラブ"
+            away_str = ""
+            m_vs = re.search(
+                r"([^\s/・|｜()（）]{2,20})\s*(?:vs\.?|VS\.?|ー|－|対)\s*([^\s/・|｜()（）]{2,20})",
+                txt_no_date,
+            )
+            if m_vs:
+                c1 = re.sub(r"^(?:第\d{1,2}節|[月火水木金土日]|J3)\s*", "", m_vs.group(1)).strip()
+                c2 = re.sub(r"\s*(?:予定|試合前|チケット|観戦|日程|詳細|会場).*$", "", m_vs.group(2)).strip()
+                if "奈良" in c1 or "奈良" in c2:
+                    home_str = c1 or "奈良クラブ"
+                    away_str = c2
+
+            if not away_str:
+                # vs表記がない場合でも「奈良」の前後にあるクラブ名候補を探す
+                m_opp = re.search(
+                    r"(?:奈良(?:クラブ)?|NARA)\s+([^\s/・|｜()（）0-9:]{2,18})",
+                    txt_no_date,
+                )
+                if m_opp:
+                    home_str = "奈良クラブ"
+                    away_str = m_opp.group(1).strip()
+
+            if not away_str:
                 continue
 
             m_venue = re.search(
-                r"(ロートF|ロートフィールド奈良|沖縄県陸|タピック県総ひやごん|レクザム|正田醤油|とうスタ|サンアル|えがおS|白波スタ|Axis|ヒマスタ|ゴースタ|みらスタ|ミクスタ|ギオンス|カンセキ|ニンスタ|鞄工房)",
+                r"(ロートF|ロートフィールド奈良|沖縄県陸|タピック県総ひやごん|レクザム|正田醤油|とうスタ|サンアル|えがおS|白波スタ|Axis|ヒマスタ|ゴースタ|みらスタ|ミクスタ|ギオンス|カンセキ|ニンスタ|鞄工房|維新|味スタ|ニッパツ|等々力|パナスタ|ヨドコウ|サンガS|ノエスタ|エディオン|ベスト電器|トランスコスモス|駅前不動産)",
                 txt,
             )
             venue_str = m_venue.group(1) if m_venue else ""
 
-            dedup_key = f"{sec_str}|{date_str}|{home_str}|{away_str}"
+            sec_str = f"第{sec_num}節" if sec_num else ""
+            dedup_key = f"{md_only}|{home_str}|{away_str}"
             if dedup_key in seen_keys:
                 continue
             seen_keys.add(dedup_key)
@@ -242,21 +320,17 @@ def fetch_jleague_day_upcoming(existing_upcoming: list[dict]) -> list[dict]:
     except Exception as exc:
         print("J.League upcoming schedule error:", exc)
 
-    # 既存の upcoming と結合して重複除外
     merged: list[dict] = []
     seen_all: set[str] = set()
     for item in (existing_upcoming or []) + extra_items:
-        k = f"{item.get('sec','')}|{item.get('date','')}|{item.get('home','')}|{item.get('away','')}"
+        m_d = re.search(r"(\d{1,2}/\d{1,2})", unicodedata.normalize("NFKC", item.get("date") or ""))
+        md_k = m_d.group(1) if m_d else (item.get("date") or "")
+        k = f"{md_k}|{item.get('home','')}|{item.get('away','')}"
         if k not in seen_all:
             seen_all.add(k)
             merged.append(item)
 
-    # 節番号があれば節番号順に並べる
-    def sec_sort_key(it: dict) -> tuple[int, str]:
-        m = re.search(r"(\d+)", it.get("sec") or "")
-        return (int(m.group(1)) if m else 999, it.get("date") or "")
-
-    merged.sort(key=sec_sort_key)
+    merged.sort(key=lambda it: date_sort_tuple(it.get("date") or ""))
     return merged
 
 
@@ -318,8 +392,7 @@ def fetch_j3_matches_from_club_site() -> tuple[list[dict], list[dict]]:
                     }
                 )
 
-    upcoming = fetch_jleague_day_upcoming(upcoming)
-    # 節番号が欠けている後続の予定試合に連番を振る
+    upcoming = fetch_jleague_day_upcoming(upcoming, results)
     next_sec = len(results) + 1
     for item in upcoming:
         if not item.get("sec"):
