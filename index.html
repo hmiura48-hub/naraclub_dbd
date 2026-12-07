@@ -1369,18 +1369,18 @@
     const LIVE_JSON_URL = "./data/nara_2026_27_live.json";
     const AUTO_REFRESH_MS = 180000;
 
-    // 次節（第22節）対戦カード
-    const NEXT_ROUND_FIXTURES = [
+    // JSONにnextRoundFixturesが無い場合のフォールバック
+    const FALLBACK_ROUND_FIXTURES = [
       { id: "f1", home: "FC琉球", away: "奈良クラブ", isNara: true },
-      { id: "f2", home: "レイラック滋賀FC", away: "AC長野パルセイロ" },
-      { id: "f3", home: "ギラヴァンツ北九州", away: "福島ユナイテッドFC" },
-      { id: "f4", home: "ザスパ群馬", away: "ガイナーレ鳥取" },
-      { id: "f5", home: "FC大阪", away: "SC相模原" },
-      { id: "f6", home: "ロアッソ熊本", away: "ツエーゲン金沢" },
-      { id: "f7", home: "栃木SC", away: "FC岐阜" },
-      { id: "f8", home: "高知ユナイテッドSC", away: "レノファ山口FC" },
-      { id: "f9", home: "鹿児島ユナイテッドFC", away: "松本山雅FC" },
-      { id: "f10", home: "カマタマーレ讃岐", away: "愛媛FC" }
+      { id: "f2", home: "レイラック滋賀FC", away: "AC長野パルセイロ", isNara: false },
+      { id: "f3", home: "ギラヴァンツ北九州", away: "福島ユナイテッドFC", isNara: false },
+      { id: "f4", home: "ザスパ群馬", away: "ガイナーレ鳥取", isNara: false },
+      { id: "f5", home: "FC大阪", away: "SC相模原", isNara: false },
+      { id: "f6", home: "ロアッソ熊本", away: "ツエーゲン金沢", isNara: false },
+      { id: "f7", home: "栃木SC", away: "FC岐阜", isNara: false },
+      { id: "f8", home: "高知ユナイテッドSC", away: "レノファ山口FC", isNara: false },
+      { id: "f9", home: "鹿児島ユナイテッドFC", away: "松本山雅FC", isNara: false },
+      { id: "f10", home: "カマタマーレ讃岐", away: "愛媛FC", isNara: false }
     ];
 
     const BLANK_DATA = {
@@ -1394,6 +1394,8 @@
       prevMatch: null,
       manOfTheMatch: null,
       nextMatch: null,
+      nextRoundSec: "",
+      nextRoundFixtures: [],
       upcoming: [],
       results: [],
       standings: [],
@@ -1409,10 +1411,24 @@
 
     const simState = {
       enabled: false,
+      roundKey: "",
       naraPreset: "nara_win_2_0",
       otherPreset: "draw_all",
       customChoices: {}
     };
+
+    function syncRoundResetIfNeeded() {
+      const currentRound =
+        state.nextRoundSec ||
+        (state.nextMatch && state.nextMatch.sec) ||
+        "";
+      if (currentRound && simState.roundKey && simState.roundKey !== currentRound) {
+        simState.customChoices = {};
+      }
+      if (currentRound) {
+        simState.roundKey = currentRound;
+      }
+    }
 
     function formatClockHM(dateObj) {
       return `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
@@ -1477,19 +1493,29 @@
     }
 
     function getActiveFixtures() {
+      syncRoundResetIfNeeded();
+      const fromJson = Array.isArray(state.nextRoundFixtures) && state.nextRoundFixtures.length > 0
+        ? state.nextRoundFixtures.map((f, idx) => ({
+            id: f.id || `f${idx + 1}`,
+            home: f.home,
+            away: f.away,
+            isNara: Boolean(f.isNara || (f.home || "").includes("奈良") || (f.away || "").includes("奈良"))
+          }))
+        : FALLBACK_ROUND_FIXTURES.map((f) => ({ ...f }));
+
       const nextM = state.nextMatch;
       if (nextM && nextM.home && nextM.away) {
         const naraHome = (nextM.home || "").includes("奈良");
         const naraAway = (nextM.away || "").includes("奈良");
         if (naraHome || naraAway) {
-          const rest = NEXT_ROUND_FIXTURES.filter((f) => !f.isNara);
+          const rest = fromJson.filter((f) => !f.isNara);
           return [
             { id: "f_nara", home: nextM.home, away: nextM.away, isNara: true },
-            ...rest
+            ...rest.slice(0, 9)
           ];
         }
       }
-      return NEXT_ROUND_FIXTURES;
+      return fromJson;
     }
 
     function getNaraScore(naraFixture) {
@@ -1622,7 +1648,10 @@
       const naraAfter = simStandings.find((c) => (c.club || "").includes("奈良"));
       const hasCustom = Object.keys(simState.customChoices).length > 0;
       const fixtures = getActiveFixtures();
-      const roundLabel = (state.nextMatch && state.nextMatch.sec) || "次節";
+      const roundLabel =
+        state.nextRoundSec ||
+        (state.nextMatch && state.nextMatch.sec) ||
+        "次節";
 
       const summaryHtml =
         simState.enabled && naraBefore && naraAfter
@@ -2163,6 +2192,7 @@
     }
 
     function renderAll() {
+      syncRoundResetIfNeeded();
       applySeasonLabels(state.meta.season);
       document.getElementById("data-source").textContent = state.meta.source || "";
       renderHome();
