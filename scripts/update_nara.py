@@ -68,6 +68,7 @@ J3_CLUB_KEYWORDS = [
     "宮崎",
     "鹿児島",
     "琉球",
+    "山口",
 ]
 
 INVALID_CLUB_TOKENS = (
@@ -91,8 +92,6 @@ INVALID_CLUB_TOKENS = (
     "放送",
     "配信",
     "DAZN",
-    "節",
-    "第",
     "開催",
     "中止",
     "延期",
@@ -156,7 +155,7 @@ def to_int(text: str, default: int = 0) -> int:
 
 
 def normalize_name(name: str) -> str:
-    """全角/半角カタカナ・漢字異体字・記号・空白を統一して照合精度を高める"""
+    """全角/半角カタカナ・漢字異体字・記号・空白を統一"""
     s = unicodedata.normalize("NFKC", name or "")
     s = (
         s.replace("﨑", "崎")
@@ -167,6 +166,20 @@ def normalize_name(name: str) -> str:
     )
     s = re.sub(r"[・･\s　\-‐‑–—―/／()（）\[\]「」『』.,．,、。:：;；!！?？*＊#＃]+", "", s)
     return s.strip().lower()
+
+
+def get_name_aliases(full_name: str) -> list[str]:
+    """フルネームとJリーグ短縮登録名（例: オラスンカンミ アブドゥルワヒード ダヨ -> オラスンカンミ）の候補を生成"""
+    norm_full = normalize_name(full_name)
+    aliases = [norm_full] if norm_full else []
+    raw_norm = unicodedata.normalize("NFKC", full_name or "").strip()
+    tokens = [t for t in re.split(r"[・･\s　]+", raw_norm) if t]
+    if len(tokens) >= 2:
+        first_norm = normalize_name(tokens[0])
+        # カタカナ登録名（オラスンカンミ等）や3文字以上の姓・通称をエイリアスに追加
+        if len(first_norm) >= 3 and first_norm not in aliases:
+            aliases.append(first_norm)
+    return aliases
 
 
 def detect_pos(text: str) -> str | None:
@@ -187,9 +200,7 @@ def clean_club_name(raw_club: str) -> str:
     if len(parts) >= 2:
         first = parts[0]
         rest = " ".join(parts[1:])
-        first_n = first.lower()
-        rest_n = rest.lower()
-        if rest_n == first_n or rest_n in first_n:
+        if rest.lower() == first.lower() or rest.lower() in first.lower():
             return first
     return text
 
@@ -267,7 +278,7 @@ def date_sort_tuple(date_str: str, season_start_year: int) -> tuple[int, int, in
 
 def is_valid_j3_club(name: str) -> bool:
     c = clean_club_name(name)
-    if not c or len(c) > 20:
+    if not c or len(c) > 22:
         return False
     if any(tok in c for tok in INVALID_CLUB_TOKENS):
         return False
@@ -369,8 +380,100 @@ def parse_score(score_text: str) -> tuple[int, int] | None:
     return int(m.group(1)), int(m.group(2))
 
 
+def parse_matches_from_html_soup(
+    soup: BeautifulSoup, season_start_year: int
+) -> tuple[list[dict], list[dict]]:
+    """HTML内のテーブル・リスト行からJ3の完了試合と予定試合を抽出"""
+    res_list: list[dict] = []
+    up_list: list[dict] = []
+
+    for row_el in soup.select("tr, li"):
+        # ネストした親要素の重複処理を避けるためテキスト長を制限
+        txt = unicodedata.normalize("NFKC", re.sub(r"\s+", " ", row_el.get_text(" ", strip=True))).strip()
+        if not txt or len(txt) > 220 or "奈良" not in txt:
+            continue
+        if any(cup in txt for cup in ["ルヴァン", "天皇杯", "予選", "プレーオフ"]):
+            continue
+        if any(tok in txt for tok in ["入場可能数", "チケット", "発売中", "先行抽選"]):
+            continue
+
+        ymd = extract_ymd(txt, season_start_year)
+        if not ymd:
+            continue
+
+        m_sec = re.search(r"第(\d{1,2})節", txt)
+        sec_str = f"第{m_sec.group(1)}節" if m_sec else ""
+
+        txt_clean = re.sub(r"(?:20)?\d{2}[/.-]\d{1,2}[/.-]\d{1,2}", " ", txt)
+        txt_clean = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", txt_clean)
+        txt_clean = re.sub(r"第\d{1,2}節", " ", txt_clean)
+
+        m_wd = re.search(r"\(([月火水木金土日])\)", txt)
+        wd_str = f"({m_wd.group(1)})" if m_wd else ""
+        ko_hm = format_ko_hm(txt)
+        ko_str = f" {ko_hm}" if ko_hm else ""
+        date_formatted = f"{ymd[1]}月{ymd[2]}日{wd_str}{ko_str}"
+
+        m_venue = re.search(
+            r"(ロートフィールド奈良|ロートF|沖縄県総合運動公園陸上競技場|沖縄県陸|タピック県総ひやごん|レクザム|正田醤油|とうスタ|サンアル|えがおS|白波スタ|Axis|ヒマスタ|ゴースタ|みらスタ|ミクスタ|ギオンス|カンセキ|ニンスタ|鞄工房|維新|味スタ|ニッパツ|等々力|パナスタ|ヨドコウ|サンガS|ノエスタ|エディオン|長野U|花園|GIKENスタジアム)",
+            txt,
+        )
+        venue_str = m_venue.group(1) if m_venue else ""
+
+        m_score = re.search(
+            r"([^\s/・|｜()（）]{2,18})\s+(\d{1,2})\s*[-–−ー]\s*(\d{1,2})\s+([^\s/・|｜()（）]{2,18})",
+            txt_clean,
+        )
+        if m_score:
+            h_c = clean_club_name(m_score.group(1))
+            hs_s, as_s = m_score.group(2), m_score.group(3)
+            a_c = clean_club_name(m_score.group(4))
+            if (
+                is_valid_j3_club(h_c)
+                and is_valid_j3_club(a_c)
+                and h_c != a_c
+                and ("奈良" in h_c or "奈良" in a_c)
+            ):
+                res_list.append(
+                    {
+                        "sec": sec_str,
+                        "date": date_formatted,
+                        "home": h_c,
+                        "away": a_c,
+                        "hs": int(hs_s),
+                        "as": int(as_s),
+                        "venue": venue_str,
+                    }
+                )
+                continue
+
+        m_vs = re.search(
+            r"([^\s/・|｜()（）]{2,18})\s*(?:vs\.?|VS\.?|ー|－)\s*([^\s/・|｜()（）]{2,18})",
+            txt_clean,
+        )
+        if m_vs:
+            h_c, a_c = clean_club_name(m_vs.group(1)), clean_club_name(m_vs.group(2))
+            if (
+                is_valid_j3_club(h_c)
+                and is_valid_j3_club(a_c)
+                and h_c != a_c
+                and ("奈良" in h_c or "奈良" in a_c)
+            ):
+                up_list.append(
+                    {
+                        "sec": sec_str,
+                        "date": date_formatted,
+                        "home": h_c,
+                        "away": a_c,
+                        "venue": venue_str,
+                    }
+                )
+
+    return res_list, up_list
+
+
 def fetch_jleague_day_matches(season_start_year: int) -> tuple[list[dict], list[dict]]:
-    """Jリーグ公式日程ページから完了試合・予定試合の両方を年非依存で抽出"""
+    """Jリーグ公式日程ページ（年・月別ページ含む）からシーズン全日程を取得"""
     jl_results: list[dict] = []
     jl_upcoming: list[dict] = []
 
@@ -379,97 +482,63 @@ def fetch_jleague_day_matches(season_start_year: int) -> tuple[list[dict], list[
         if not is_valid_page_html(html):
             return [], []
         soup = BeautifulSoup(html, "html.parser")
+        r0, u0 = parse_matches_from_html_soup(soup, season_start_year)
+        jl_results.extend(r0)
+        jl_upcoming.extend(u0)
 
-        for tr in soup.select("table tr"):
-            txt = unicodedata.normalize("NFKC", re.sub(r"\s+", " ", tr.get_text(" ", strip=True))).strip()
-            if not txt or "奈良" not in txt:
+        # 後半戦（翌年1月〜6月など）の月別URLがあれば追加巡回
+        extra_urls: list[str] = []
+        seen_u: set[str] = {JLEAGUE_NARA_DAY_URL}
+        for a in soup.select("a[href*='/club/nara/day/']"):
+            href = (a.get("href") or "").split("#")[0]
+            if not href:
                 continue
-            if any(cup in txt for cup in ["ルヴァン", "天皇杯", "予選"]):
+            abs_u = urljoin(JLEAGUE_NARA_DAY_URL, href)
+            if abs_u not in seen_u and re.search(r"/20\d{2}", abs_u):
+                seen_u.add(abs_u)
+                extra_urls.append(abs_u)
+
+        for e_url in extra_urls[:14]:
+            try:
+                e_html = fetch_html(e_url)
+                if is_valid_page_html(e_html):
+                    e_soup = BeautifulSoup(e_html, "html.parser")
+                    re_i, ue_i = parse_matches_from_html_soup(e_soup, season_start_year)
+                    jl_results.extend(re_i)
+                    jl_upcoming.extend(ue_i)
+            except Exception:
                 continue
-            if any(tok in txt for tok in ["入場可能数", "チケット", "発売中", "先行抽選"]):
-                continue
-
-            ymd = extract_ymd(txt, season_start_year)
-            if not ymd:
-                continue
-
-            m_sec = re.search(r"第(\d{1,2})節", txt)
-            sec_str = f"第{m_sec.group(1)}節" if m_sec else ""
-
-            txt_clean = re.sub(r"(?:20)?\d{2}[/.-]\d{1,2}[/.-]\d{1,2}", " ", txt)
-            txt_clean = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", txt_clean)
-
-            m_wd = re.search(r"\(([月火水木金土日])\)", txt)
-            wd_str = f"({m_wd.group(1)})" if m_wd else ""
-            ko_hm = format_ko_hm(txt)
-            ko_str = f" {ko_hm}" if ko_hm else ""
-            date_formatted = f"{ymd[1]}月{ymd[2]}日{wd_str}{ko_str}"
-
-            m_venue = re.search(
-                r"(ロートフィールド奈良|ロートF|沖縄県総合運動公園陸上競技場|沖縄県陸|タピック県総ひやごん|レクザム|正田醤油|とうスタ|サンアル|えがおS|白波スタ|Axis|ヒマスタ|ゴースタ|みらスタ|ミクスタ|ギオンス|カンセキ|ニンスタ|鞄工房|維新|味スタ|ニッパツ|等々力|パナスタ|ヨドコウ|サンガS|ノエスタ|エディオン)",
-                txt,
-            )
-            venue_str = m_venue.group(1) if m_venue else ""
-
-            m_score = re.search(
-                r"([^\s/・|｜()（）]{2,18})\s+(\d{1,2})\s*[-–−ー]\s*(\d{1,2})\s+([^\s/・|｜()（）]{2,18})",
-                txt_clean,
-            )
-            if m_score:
-                h_c = clean_club_name(m_score.group(1))
-                hs_s, as_s = m_score.group(2), m_score.group(3)
-                a_c = clean_club_name(m_score.group(4))
-                if (
-                    is_valid_j3_club(h_c)
-                    and is_valid_j3_club(a_c)
-                    and h_c != a_c
-                    and ("奈良" in h_c or "奈良" in a_c)
-                ):
-                    jl_results.append(
-                        {
-                            "sec": sec_str,
-                            "date": date_formatted,
-                            "home": h_c,
-                            "away": a_c,
-                            "hs": int(hs_s),
-                            "as": int(as_s),
-                            "venue": venue_str,
-                        }
-                    )
-                    continue
-
-            m_vs = re.search(
-                r"([^\s/・|｜()（）]{2,18})\s*(?:vs\.?|VS\.?|ー|－)\s*([^\s/・|｜()（）]{2,18})",
-                txt_clean,
-            )
-            if m_vs:
-                h_c, a_c = clean_club_name(m_vs.group(1)), clean_club_name(m_vs.group(2))
-                if (
-                    is_valid_j3_club(h_c)
-                    and is_valid_j3_club(a_c)
-                    and h_c != a_c
-                    and ("奈良" in h_c or "奈良" in a_c)
-                ):
-                    jl_upcoming.append(
-                        {
-                            "sec": sec_str,
-                            "date": date_formatted,
-                            "home": h_c,
-                            "away": a_c,
-                            "venue": venue_str,
-                        }
-                    )
     except Exception as exc:
         print("J.League day matches fetch error:", exc)
 
     return jl_results, jl_upcoming
 
 
+def fetch_sponavi_all_nara_matches(season_start_year: int) -> tuple[list[dict], list[dict]]:
+    """SportsnaviのJ3日程ページからも全節の日程を補完取得"""
+    sp_results: list[dict] = []
+    sp_upcoming: list[dict] = []
+    for url in SPONAVI_JLEAGUE_URLS:
+        try:
+            html = fetch_html(url)
+            if not is_valid_page_html(html):
+                continue
+            soup = BeautifulSoup(html, "html.parser")
+            r_i, u_i = parse_matches_from_html_soup(soup, season_start_year)
+            sp_results.extend(r_i)
+            sp_upcoming.extend(u_i)
+            if sp_results or sp_upcoming:
+                break
+        except Exception:
+            continue
+    return sp_results, sp_upcoming
+
+
 def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[dict], list[dict]]:
-    """クラブ公式サイトとJリーグ公式日程ページを統合し、シーズン全試合を取得"""
+    """クラブ公式サイト・Jリーグ公式日程・Sportsnaviを統合し、全38節の試合と正確な節番号を取得"""
     club_results: list[dict] = []
     club_upcoming: list[dict] = []
-    sec_num = 0
+    j3_row_counter = 0
 
     try:
         html = fetch_html(schedule_url)
@@ -488,6 +557,10 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
                 if len(tds) < 4:
                     continue
 
+                row_joined = unicodedata.normalize("NFKC", " ".join(tds))
+                if any(cup in row_joined for cup in ["ルヴァン", "天皇杯", "予選"]):
+                    continue
+
                 comp_norm = unicodedata.normalize("NFKC", tds[4] if len(tds) > 4 else "")
                 if comp_norm and "J3" not in comp_norm:
                     continue
@@ -498,8 +571,9 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
                 if "奈良" not in home and "奈良" not in away:
                     continue
 
-                sec_num += 1
-                sec_label = f"第{sec_num}節"
+                j3_row_counter += 1
+                m_sec = re.search(r"第(\d{1,2})節", row_joined)
+                sec_label = f"第{m_sec.group(1)}節" if m_sec else f"第{j3_row_counter}節"
                 date_full = clean_date_text(tds[0], tds[2] if len(tds) > 2 else "")
                 venue_str = tds[6] if len(tds) > 6 else (tds[5] if len(tds) > 5 else "")
                 score_pair = parse_score(tds[3])
@@ -531,38 +605,46 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
         print("Club schedule fetch error:", exc)
 
     jl_results, jl_upcoming = fetch_jleague_day_matches(season_start_year)
+    sp_results, sp_upcoming = fetch_sponavi_all_nara_matches(season_start_year)
+
+    # 節番号マップ（Jリーグ公式・クラブ公式に明記された第◯節を日付ごとに保持）
+    sec_by_ymd: dict[tuple[int, int, int], str] = {}
+    for item in jl_results + jl_upcoming + club_results + club_upcoming + sp_results + sp_upcoming:
+        ymd = extract_ymd(item.get("date") or "", season_start_year)
+        if ymd and item.get("sec") and ymd not in sec_by_ymd:
+            sec_by_ymd[ymd] = item["sec"]
 
     merged_results: list[dict] = []
     seen_res_keys: set[tuple] = set()
-    for item in club_results + jl_results:
+    for item in club_results + jl_results + sp_results:
         ymd = extract_ymd(item.get("date") or "", season_start_year)
         dedup_key = ymd if ymd else (item.get("sec"), item.get("home"), item.get("away"))
         if dedup_key in seen_res_keys:
             continue
         seen_res_keys.add(dedup_key)
+        if ymd and ymd in sec_by_ymd:
+            item["sec"] = sec_by_ymd[ymd]
         merged_results.append(item)
     merged_results.sort(key=lambda it: date_sort_tuple(it.get("date") or "", season_start_year))
 
     merged_upcoming: list[dict] = []
     seen_up_keys: set[tuple] = set()
-    for item in club_upcoming + jl_upcoming:
+    for item in club_upcoming + jl_upcoming + sp_upcoming:
         ymd = extract_ymd(item.get("date") or "", season_start_year)
         dedup_key = ymd if ymd else (item.get("sec"), item.get("home"), item.get("away"))
         if dedup_key in seen_res_keys or dedup_key in seen_up_keys:
             continue
         seen_up_keys.add(dedup_key)
+        if ymd and ymd in sec_by_ymd:
+            item["sec"] = sec_by_ymd[ymd]
         merged_upcoming.append(item)
     merged_upcoming.sort(key=lambda it: date_sort_tuple(it.get("date") or "", season_start_year))
 
-    next_sec = len(merged_results) + 1
-    for item in merged_upcoming:
+    # 全試合通しの昇順で節番号を補完（未設定のもののみ連番付与）
+    all_chronological = merged_results + merged_upcoming
+    for idx, item in enumerate(all_chronological, start=1):
         if not item.get("sec"):
-            item["sec"] = f"第{next_sec}節"
-        m_num = re.search(r"(\d+)", item["sec"])
-        if m_num:
-            next_sec = max(next_sec, int(m_num.group(1)) + 1)
-        else:
-            next_sec += 1
+            item["sec"] = f"第{idx}節"
 
     return merged_results, merged_upcoming
 
@@ -700,6 +782,124 @@ def fetch_nara_top_team_players(team_url: str, existing_players: list[dict] | No
     return sorted(players, key=lambda x: x["num"])
 
 
+def match_player_in_line(line_text: str, players: list[dict]) -> dict | None:
+    """フルネーム・短縮登録名（オラスンカンミ等）・スペース違いを考慮して選手を照合"""
+    ln_norm = normalize_name(line_text)
+    if not ln_norm:
+        return None
+
+    # 1. フルネーム完全包含（最優先）
+    for p in players:
+        key = normalize_name(p["name"])
+        if key and key in ln_norm:
+            return p
+
+    # 2. 短縮登録名（例: オラスンカンミ アブドゥルワヒード ダヨ -> オラスンカンミ）での照合
+    for p in players:
+        for alias in get_name_aliases(p["name"])[1:]:
+            if len(alias) >= 4 and alias in ln_norm:
+                return p
+
+    return None
+
+
+def fetch_jleague_player_table_stats(
+    players: list[dict],
+) -> dict[str, tuple[int, int, int, int]]:
+    """
+    Jリーグ公式 選手出場記録ページ（jleague.jp/club/nara/player/）のテーブルヘッダーを解析し、
+    各選手の (出場, 先発, 途中出場, 得点) を直接取得する
+    """
+    stats_by_key: dict[str, tuple[int, int, int, int]] = {}
+    try:
+        html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
+        soup = BeautifulSoup(html, "html.parser")
+
+        for table in soup.select("table"):
+            header_rows = table.select("thead tr") or table.select("tr")[:2]
+            headers: list[str] = []
+            for hr in header_rows:
+                ths = [
+                    unicodedata.normalize("NFKC", c.get_text(" ", strip=True)).strip()
+                    for c in hr.find_all(["th", "td"])
+                ]
+                if any("出場" in h or "選手" in h for h in ths):
+                    headers = ths
+                    break
+
+            idx_apps = idx_starts = idx_subs = idx_goals = None
+            for i, h in enumerate(headers):
+                if ("出場" in h or "試合" in h) and idx_apps is None:
+                    idx_apps = i
+                elif ("先発" in h or "スタメン" in h) and idx_starts is None:
+                    idx_starts = i
+                elif ("途中" in h or "交代" in h) and idx_subs is None:
+                    idx_subs = i
+                elif ("得点" in h or "ゴール" in h) and idx_goals is None:
+                    idx_goals = i
+
+            for tr in table.select("tbody tr") or table.select("tr"):
+                cells = [
+                    unicodedata.normalize("NFKC", td.get_text(" ", strip=True)).strip()
+                    for td in tr.find_all(["td", "th"])
+                ]
+                if len(cells) < 3:
+                    continue
+
+                matched_p = match_player_in_line(" ".join(cells), players)
+                if not matched_p:
+                    continue
+
+                key = normalize_name(matched_p["name"])
+                apps = starts = subs = goals = 0
+
+                if idx_apps is not None and idx_apps < len(cells):
+                    apps = to_int(cells[idx_apps], 0)
+                    if idx_starts is not None and idx_starts < len(cells):
+                        starts = to_int(cells[idx_starts], apps)
+                    else:
+                        starts = apps
+                    if idx_subs is not None and idx_subs < len(cells):
+                        subs = to_int(cells[idx_subs], max(0, apps - starts))
+                    else:
+                        subs = max(0, apps - starts)
+                    if idx_goals is not None and idx_goals < len(cells):
+                        goals = to_int(cells[idx_goals], 0)
+                else:
+                    # ヘッダー列名が特殊だった場合のフォールバック（選手名セル以降の数値列から抽出）
+                    nums: list[int] = []
+                    passed_name = False
+                    for c in cells:
+                        if match_player_in_line(c, [matched_p]):
+                            passed_name = True
+                            continue
+                        if passed_name and re.fullmatch(r"\d{1,3}", c):
+                            val = int(c)
+                            if val <= 60:
+                                nums.append(val)
+                    if len(nums) >= 3:
+                        # Jリーグ公式の標準列順: 出場試合, 先発試合, 出場時間(または得点)
+                        apps, starts, goals = nums[0], min(nums[0], nums[1]), nums[-1]
+                        subs = max(0, apps - starts)
+                    elif len(nums) == 2:
+                        apps, goals = nums[0], nums[1]
+                        starts, subs = apps, 0
+                    elif len(nums) == 1:
+                        apps = nums[0]
+                        starts, subs, goals = apps, 0, 0
+                    else:
+                        continue
+
+                if starts > apps:
+                    starts = apps
+                subs = max(0, apps - starts)
+                stats_by_key[key] = (apps, starts, subs, goals)
+    except Exception as exc:
+        print("J.League player table stats error:", exc)
+
+    return stats_by_key
+
+
 def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, int, int]]:
     """Football LABから各選手の（出場, 先発, 途中出場）を取得"""
     breakdown: dict[str, tuple[int, int, int]] = {}
@@ -728,13 +928,7 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
                     ]
                     if len(cells) < 3:
                         continue
-                    row_norm = normalize_name(" ".join(cells))
-                    matched = None
-                    for p in players:
-                        pn = normalize_name(p["name"])
-                        if pn and pn in row_norm:
-                            matched = p
-                            break
+                    matched = match_player_in_line(" ".join(cells), players)
                     if not matched:
                         continue
 
@@ -750,8 +944,9 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
                             if idx_subs is not None and idx_subs < len(cells)
                             else max(0, apps - starts)
                         )
-                        if apps > 0 and starts <= apps:
-                            subs = max(0, apps - starts)
+                        if starts > apps:
+                            starts = apps
+                        subs = max(0, apps - starts)
                         breakdown[normalize_name(matched["name"])] = (apps, starts, subs)
 
             if len(breakdown) >= 5:
@@ -759,27 +954,6 @@ def fetch_football_lab_breakdown(players: list[dict]) -> dict[str, tuple[int, in
         except Exception as exc:
             print(f"Football LAB fetch error ({url}):", exc)
     return breakdown
-
-
-def match_player_in_line(line_text: str, players: list[dict]) -> dict | None:
-    """1行のテキストから所属選手を照合（半角カナ・ミドルネーム・姓のみも考慮）"""
-    ln_norm = normalize_name(line_text)
-    if not ln_norm:
-        return None
-
-    for p in players:
-        key = normalize_name(p["name"])
-        if key and key in ln_norm:
-            return p
-
-    # 「オラスンカンミ・アブドゥルワヒード・ダヨ」等、先頭語（姓・通称）での照合
-    for p in players:
-        first_token = re.split(r"[・･\s　]+", unicodedata.normalize("NFKC", p["name"]).strip())[0]
-        ft_norm = normalize_name(first_token)
-        if len(ft_norm) >= 3 and ft_norm in ln_norm:
-            return p
-
-    return None
 
 
 def fetch_jleague_official_match_tallies(
@@ -861,7 +1035,6 @@ def fetch_jleague_official_match_tallies(
                         tallies[key]["starts"] += 1
                         tallies[key]["apps"] += 1
                 elif section_mode == "bench":
-                    # 控え欄の行で交代出場（IN / 交代 / → / 分表示）が確認できた場合のみ途中出場
                     if key not in seen_starter_this_match and key not in seen_sub_in_this_match:
                         if re.search(r"(\d{1,3}分|\d{1,3}'|IN|交代|→|▲|↑)", ln):
                             seen_sub_in_this_match.add(key)
@@ -871,15 +1044,21 @@ def fetch_jleague_official_match_tallies(
                     if re.search(r"(\d{1,3}分|\d{1,3}')", ln) and "OG" not in ln.upper():
                         tallies[key]["goals"] += 1
                 else:
-                    # セクション見出し外でも「交代出場（→ 選手名 / 選手名 IN / 46分 交代）」があれば途中出場として記録
                     if key not in seen_starter_this_match and key not in seen_sub_in_this_match:
-                        if ("→" in ln or "交代" in ln or re.search(r"\bIN\b", ln)):
-                            seen_sub_in_this_match.add(key)
-                            tallies[key]["subs"] += 1
-                            if tallies[key]["apps"] == 0:
-                                tallies[key]["apps"] = 1
+                        if "→" in ln or "交代" in ln or re.search(r"\bIN\b", ln):
+                            sub_part = ln.split("→", 1)[1] if "→" in ln else ln
+                            sub_p = match_player_in_line(sub_part, players)
+                            if sub_p:
+                                s_key = normalize_name(sub_p["name"])
+                                if (
+                                    s_key not in seen_starter_this_match
+                                    and s_key not in seen_sub_in_this_match
+                                ):
+                                    seen_sub_in_this_match.add(s_key)
+                                    tallies[s_key]["subs"] += 1
+                                    tallies[s_key]["apps"] += 1
 
-            # テキスト速報ページ（/live-commentary/）も確認して交代出場を補完
+            # テキスト速報（/live-commentary/）からも交代出場を補完
             comm_url = m_url.rstrip("/") + "/live-commentary/"
             try:
                 c_html = fetch_html(comm_url)
@@ -890,15 +1069,18 @@ def fetch_jleague_official_match_tallies(
                         c_ln_clean = re.sub(r"\s+", " ", c_ln).strip()
                         if not c_ln_clean:
                             continue
-                        if ("→" in c_ln_clean or "交代" in c_ln_clean or "IN" in c_ln_clean):
-                            # 「OUT → IN」の矢印右側にある選手を途中出場とみなす
+                        if "→" in c_ln_clean or "交代" in c_ln_clean or "IN" in c_ln_clean:
                             sub_part = c_ln_clean.split("→", 1)[1] if "→" in c_ln_clean else c_ln_clean
                             sub_p = match_player_in_line(sub_part, players)
                             if sub_p:
                                 s_key = normalize_name(sub_p["name"])
-                                if s_key not in seen_starter_this_match and s_key not in seen_sub_in_this_match:
+                                if (
+                                    s_key not in seen_starter_this_match
+                                    and s_key not in seen_sub_in_this_match
+                                ):
                                     seen_sub_in_this_match.add(s_key)
                                     tallies[s_key]["subs"] += 1
+                                    tallies[s_key]["apps"] += 1
             except Exception:
                 pass
 
@@ -920,109 +1102,69 @@ def merge_jleague_stats(
             if isinstance(ep, dict) and ep.get("name"):
                 existing_by_key[normalize_name(ep["name"])] = ep
 
-    breakdown = fetch_football_lab_breakdown(players)
+    jl_table = fetch_jleague_player_table_stats(players)
+    flab_breakdown = fetch_football_lab_breakdown(players)
     match_tallies, parsed_matches = fetch_jleague_official_match_tallies(players, completed_count)
 
-    jleague_apps_goals: dict[str, tuple[int, int]] = {}
-    try:
-        html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
-        soup = BeautifulSoup(html, "html.parser")
-
-        for tr in soup.select("table tr"):
-            cells = [
-                unicodedata.normalize("NFKC", td.get_text(" ", strip=True)).strip()
-                for td in tr.find_all(["td", "th"])
-            ]
-            if len(cells) < 3:
-                continue
-
-            row_norm_joined = normalize_name(" ".join(cells))
-            matched_p = None
-            for p in players:
-                pn = normalize_name(p["name"])
-                if pn and pn in row_norm_joined:
-                    matched_p = p
-                    break
-
-            if not matched_p:
-                continue
-
-            key = normalize_name(matched_p["name"])
-            nums = []
-            passed_name = False
-            for c in cells:
-                if key in normalize_name(c):
-                    passed_name = True
-                    continue
-                if passed_name and re.fullmatch(r"\d{1,3}", c):
-                    val = int(c)
-                    if val <= 60:
-                        nums.append(val)
-
-            if len(nums) >= 2:
-                apps, goals = nums[0], nums[-1]
-            elif len(nums) == 1:
-                apps, goals = nums[0], 0
-            else:
-                continue
-
-            jleague_apps_goals[key] = (apps, goals)
-    except Exception as exc:
-        print("J.League stats fetch error:", exc)
-
-    max_flab_apps = max((v[0] for v in breakdown.values()), default=0)
-    max_jl_apps = max((v[0] for v in jleague_apps_goals.values()), default=0)
+    max_jl_apps = max((v[0] for v in jl_table.values()), default=0)
+    max_flab_apps = max((v[0] for v in flab_breakdown.values()), default=0)
     max_tally_apps = max((v["apps"] for v in match_tallies.values()), default=0)
 
     for p in players:
         key = normalize_name(p["name"])
         prev_ep = existing_by_key.get(key)
+        jl_stat = jl_table.get(key)
+        flab_stat = flab_breakdown.get(key)
         t_stat = match_tallies.get(key)
 
-        # 試合集計の出場数が公式一覧以上あり、かつ各試合の「先発＋途中」が矛盾しない場合
-        if parsed_matches >= completed_count and max_tally_apps >= max(max_flab_apps, max_jl_apps) and t_stat:
-            t_apps = max(t_stat["apps"], t_stat["starts"] + t_stat["subs"])
-            t_subs = t_stat["subs"]
-            t_starts = max(0, t_apps - t_subs)
-            p["apps"] = t_apps
-            p["starts"] = t_starts
-            p["subs"] = t_subs
-            p["goals"] = t_stat["goals"]
+        # 1. 各試合公式記録の直接集計が全試合分取れている場合は最優先
+        if parsed_matches >= completed_count and max_tally_apps >= max(max_jl_apps, max_flab_apps) and t_stat:
+            p["apps"] = t_stat["apps"]
+            p["starts"] = t_stat["starts"]
+            p["subs"] = t_stat["subs"]
+            p["goals"] = max(t_stat["goals"], jl_stat[3] if jl_stat else 0)
             continue
 
-        if key in breakdown and max_flab_apps >= max_jl_apps:
-            apps, starts, subs = breakdown[key]
-            if t_stat and t_stat["subs"] > subs and apps >= starts + t_stat["subs"]:
-                subs = t_stat["subs"]
-                starts = max(0, apps - subs)
+        # 2. Jリーグ公式選手テーブル（出場・先発・得点）を優先反映
+        if jl_stat and max_jl_apps >= max_flab_apps:
+            apps, starts, subs, jl_g = jl_stat
+            # テキスト速報側で直近節の交代出場が追加確認された場合は補完
+            if t_stat and t_stat["subs"] > subs and apps == starts and apps < completed_count:
+                apps += 1
+                subs += 1
             p["apps"] = apps
             p["starts"] = starts
             p["subs"] = subs
-        elif key in jleague_apps_goals:
-            apps, _ = jleague_apps_goals[key]
+            p["goals"] = max(jl_g, t_stat["goals"] if t_stat else 0)
+            continue
+
+        # 3. Football LAB の出場・先発・途中出場内訳を反映
+        if flab_stat:
+            apps, starts, subs = flab_stat
             p["apps"] = apps
-            if t_stat and t_stat["subs"] > 0 and apps >= t_stat["subs"]:
-                p["subs"] = t_stat["subs"]
-                p["starts"] = max(0, apps - p["subs"])
-            elif key in breakdown:
-                _, prev_starts, _ = breakdown[key]
-                p["starts"] = min(apps, prev_starts)
-                p["subs"] = max(0, apps - p["starts"])
-            else:
-                # 出場数がある場合はデフォルト先発とし、途中出場が確認された分だけ分離
-                p["starts"] = apps
-                p["subs"] = 0
-        elif prev_ep:
+            p["starts"] = starts
+            p["subs"] = subs
+            p["goals"] = max(
+                jl_stat[3] if jl_stat else 0,
+                t_stat["goals"] if t_stat else 0,
+                to_int(str(prev_ep.get("goals", 0)), 0) if prev_ep else 0,
+            )
+            continue
+
+        # 4. 試合集計側の個別選手データ（例: 第21節途中出場のオラスンカンミ選手など）
+        if t_stat and t_stat["apps"] > 0:
+            p["apps"] = t_stat["apps"]
+            p["starts"] = t_stat["starts"]
+            p["subs"] = t_stat["subs"]
+            p["goals"] = t_stat["goals"]
+            continue
+
+        # 5. 前回保存データの維持
+        if prev_ep:
             p["apps"] = to_int(str(prev_ep.get("apps", 0)), 0)
             p["starts"] = to_int(str(prev_ep.get("starts", 0)), 0)
             p["subs"] = to_int(str(prev_ep.get("subs", 0)), 0)
-
-        jl_g = jleague_apps_goals[key][1] if key in jleague_apps_goals else 0
-        tally_g = t_stat["goals"] if t_stat else 0
-        prev_g = to_int(str(prev_ep.get("goals", 0)), 0) if prev_ep else 0
-        if not (0 <= prev_g <= 50):
-            prev_g = 0
-        p["goals"] = max(jl_g, tally_g, prev_g)
+            p["goals"] = to_int(str(prev_ep.get("goals", 0)), 0)
 
     return players
 
