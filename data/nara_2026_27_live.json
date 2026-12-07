@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定1) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/07 23:10 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定1) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/07 23:39 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -302,8 +302,8 @@
       "name": "田村 亮介",
       "origin": "奈良県",
       "apps": 20,
-      "starts": 5,
-      "subs": 15,
+      "starts": 6,
+      "subs": 14,
       "goals": 1
     },
     {
@@ -312,8 +312,8 @@
       "name": "吉田 新",
       "origin": "千葉県",
       "apps": 21,
-      "starts": 20,
-      "subs": 1,
+      "starts": 21,
+      "subs": 0,
       "goals": 1
     },
     {
@@ -332,8 +332,8 @@
       "name": "森田 凜",
       "origin": "徳島県",
       "apps": 21,
-      "starts": 20,
-      "subs": 1,
+      "starts": 21,
+      "subs": 0,
       "goals": 0
     },
     {
@@ -352,8 +352,8 @@
       "name": "安藤 陸登",
       "origin": "兵庫県",
       "apps": 21,
-      "starts": 17,
-      "subs": 4,
+      "starts": 18,
+      "subs": 3,
       "goals": 8
     },
     {
@@ -362,8 +362,8 @@
       "name": "望月 想空",
       "origin": "兵庫県",
       "apps": 21,
-      "starts": 5,
-      "subs": 16,
+      "starts": 6,
+      "subs": 15,
       "goals": 7
     },
     {
@@ -412,8 +412,8 @@
       "name": "生駒 稀生",
       "origin": "鹿児島県",
       "apps": 20,
-      "starts": 18,
-      "subs": 2,
+      "starts": 19,
+      "subs": 1,
       "goals": 2
     },
     {
@@ -432,8 +432,8 @@
       "name": "中山 雅斗",
       "origin": "京都府",
       "apps": 4,
-      "starts": 0,
-      "subs": 4,
+      "starts": 1,
+      "subs": 3,
       "goals": 0
     },
     {
@@ -442,8 +442,8 @@
       "name": "一村 聖連",
       "origin": "熊本県",
       "apps": 10,
-      "starts": 1,
-      "subs": 9,
+      "starts": 2,
+      "subs": 8,
       "goals": 0
     },
     {
@@ -452,8 +452,8 @@
       "name": "増田 隼司",
       "origin": "大阪府",
       "apps": 13,
-      "starts": 9,
-      "subs": 4,
+      "starts": 10,
+      "subs": 3,
       "goals": 0
     },
     {
@@ -462,8 +462,8 @@
       "name": "佐藤 大翔",
       "origin": "神奈川県",
       "apps": 18,
-      "starts": 17,
-      "subs": 1,
+      "starts": 18,
+      "subs": 0,
       "goals": 0
     },
     {
@@ -472,8 +472,8 @@
       "name": "石井 大生",
       "origin": "神奈川県",
       "apps": 16,
-      "starts": 8,
-      "subs": 8,
+      "starts": 9,
+      "subs": 7,
       "goals": 0
     },
     {
@@ -512,8 +512,8 @@
       "name": "川西 翔太",
       "origin": "奈良県",
       "apps": 21,
-      "starts": 18,
-      "subs": 3,
+      "starts": 19,
+      "subs": 2,
       "goals": 4
     },
     {
@@ -552,8 +552,8 @@
       "name": "川﨑 修平",
       "origin": "大阪府",
       "apps": 20,
-      "starts": 19,
-      "subs": 1,
+      "starts": 20,
+      "subs": 0,
       "goals": 4
     },
     {
@@ -582,8 +582,8 @@
       "name": "マルク・ヴィト",
       "origin": "スペイン",
       "apps": 21,
-      "starts": 20,
-      "subs": 1,
+      "starts": 21,
+      "subs": 0,
       "goals": 0
     },
     {
@@ -805,6 +805,32 @@
     "mode": "offday",
     "title": "TOPICS｜チーム最新情報",
     "subtitle": "本日は試合予定がありません（奈良クラブ公式ニュース）",
-    "items": []
+    "items": [
+      {
+        "badge": "TEAM NEWS",
+        "text": "12/6(日)開催 「近鉄リテーリングマッチデー」2026/27明治安田J3リーグ 第21節 vs FC大阪戦 試合情報",
+        "url": "https://naraclub.jp/archives/72302"
+      },
+      {
+        "badge": "TEAM NEWS",
+        "text": "【12/6(日)FC大阪戦】ホームゲームにご来場いただく皆さまへ",
+        "url": "https://naraclub.jp/archives/72431"
+      },
+      {
+        "badge": "TEAM NEWS",
+        "text": "【12/6 生駒山ダービー FC大阪戦】新グッズ販売のお知らせ",
+        "url": "https://naraclub.jp/archives/72425"
+      },
+      {
+        "badge": "TEAM NEWS",
+        "text": "12月6日(日)FC大阪戦 「バンビシャス奈良」当日券割引実施のお知らせ",
+        "url": "https://naraclub.jp/archives/72429"
+      },
+      {
+        "badge": "TEAM NEWS",
+        "text": "【U18】「高円宮杯U-18サッカーリーグ2026 NFAリーグ」結果について",
+        "url": "https://naraclub.jp/archives/72410"
+      }
+    ]
   }
 }
