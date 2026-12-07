@@ -7,14 +7,11 @@ from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 from bs4 import BeautifulSoup
 
-# 汎用ベースURL（シーズン番号をハードコードしない）
+# 汎用ベースURL（シーズン番号・年度をハードコードしない）
 STANDINGS_URL = "https://www.jleague.jp/j3/standings/"
 JLEAGUE_NARA_DAY_URL = "https://www.jleague.jp/club/nara/day/"
 JLEAGUE_NARA_PLAYER_URL = "https://www.jleague.jp/club/nara/player/"
-JLEAGUE_NARA_SEARCH_URL = (
-    "https://www.jleague.jp/j3/match/search-list/"
-    "?startdate=2026-08-01&enddate=2027-07-31&period=custom&club=nara"
-)
+JLEAGUE_SEARCH_BASE_URL = "https://www.jleague.jp/j3/match/search-list/"
 
 NARA_SCHEDULE_INDEX_URL = "https://naraclub.jp/schedule-results/"
 NARA_TEAM_INDEX_URL = "https://naraclub.jp/team/"
@@ -32,26 +29,6 @@ FOOTBALL_LAB_URLS = [
 SPONAVI_JLEAGUE_URLS = [
     "https://sports.yahoo.co.jp/soccer/j3/schedule/",
     "https://sports.yahoo.co.jp/soccer/j3/",
-]
-
-# 2026/27 明治安田J3リーグ 第23節〜第38節（奈良クラブ日程）
-FALLBACK_UPCOMING_SEC23_TO_38 = [
-    {"sec": "第23節", "date": "2月20日(土) 18:00", "home": "奈良クラブ", "away": "カマタマーレ讃岐", "venue": "ロートF"},
-    {"sec": "第24節", "date": "2月27日(土) 18:00", "home": "ザスパ群馬", "away": "奈良クラブ", "venue": "正田醤油"},
-    {"sec": "第25節", "date": "3月6日(土) 18:00", "home": "奈良クラブ", "away": "福島ユナイテッドFC", "venue": "ロートF"},
-    {"sec": "第26節", "date": "3月13日(土) 18:00", "home": "松本山雅FC", "away": "奈良クラブ", "venue": "サンアル"},
-    {"sec": "第27節", "date": "3月17日(水) 18:00", "home": "奈良クラブ", "away": "ロアッソ熊本", "venue": "ロートF"},
-    {"sec": "第28節", "date": "3月20日(土) 18:00", "home": "奈良クラブ", "away": "愛媛FC", "venue": "ロートF"},
-    {"sec": "第29節", "date": "3月27日(土) 18:00", "home": "鹿児島ユナイテッドFC", "away": "奈良クラブ", "venue": "白波スタ"},
-    {"sec": "第30節", "date": "4月3日(土) 18:00", "home": "奈良クラブ", "away": "ガイナーレ鳥取", "venue": "ロートF"},
-    {"sec": "第31節", "date": "4月10日(土) 18:00", "home": "FC岐阜", "away": "奈良クラブ", "venue": "長良川"},
-    {"sec": "第32節", "date": "4月17日(土) 18:00", "home": "ツエーゲン金沢", "away": "奈良クラブ", "venue": "ゴースタ"},
-    {"sec": "第33節", "date": "4月24日(土) 18:00", "home": "レイラック滋賀FC", "away": "奈良クラブ", "venue": "平和堂HATO"},
-    {"sec": "第34節", "date": "4月29日(木・祝) 18:00", "home": "レノファ山口FC", "away": "奈良クラブ", "venue": "みらスタ"},
-    {"sec": "第35節", "date": "5月3日(月・祝) 18:00", "home": "奈良クラブ", "away": "AC長野パルセイロ", "venue": "ロートF"},
-    {"sec": "第36節", "date": "5月9日(日) 18:00", "home": "ギラヴァンツ北九州", "away": "奈良クラブ", "venue": "ミクスタ"},
-    {"sec": "第37節", "date": "5月15日(土) 18:00", "home": "SC相模原", "away": "奈良クラブ", "venue": "ギオンス"},
-    {"sec": "第38節", "date": "5月23日(日) 18:00", "home": "奈良クラブ", "away": "栃木SC", "venue": "ロートF"},
 ]
 
 # 既存フロントエンド（index.html）互換の出力パス
@@ -131,13 +108,15 @@ INVALID_CLUB_TOKENS = (
 
 
 def resolve_season_info(now_jst: datetime) -> dict:
+    """現在日時（JST）から秋春制シーズン表記とURLスラッグ・検索日付範囲を自動生成"""
     start_year = now_jst.year if now_jst.month >= 7 else now_jst.year - 1
-    end_year_short = (start_year + 1) % 100
+    end_year = start_year + 1
+    end_year_short = end_year % 100
     label = f"{start_year}/{end_year_short:02d}"
     slug = f"{start_year}-{end_year_short:02d}"
     return {
         "start_year": start_year,
-        "end_year": start_year + 1,
+        "end_year": end_year,
         "label": label,
         "slug": slug,
     }
@@ -287,6 +266,15 @@ def extract_ymd(date_str: str, season_start_year: int | None = None) -> tuple[in
     return None
 
 
+def is_date_in_season(ymd: tuple[int, int, int] | None, season_start_year: int) -> bool:
+    if not ymd:
+        return False
+    yr, mo, _ = ymd
+    if yr == 0:
+        return True
+    return (yr == season_start_year and mo >= 7) or (yr == season_start_year + 1 and mo <= 6)
+
+
 def date_sort_tuple(date_str: str, season_start_year: int) -> tuple[int, int, int, int]:
     ymd = extract_ymd(date_str, season_start_year)
     if not ymd:
@@ -402,12 +390,121 @@ def parse_score(score_text: str) -> tuple[int, int] | None:
     return int(m.group(1)), int(m.group(2))
 
 
+def _walk_embedded_json_matches(
+    node,
+    season_start_year: int,
+    res_list: list[dict],
+    up_list: list[dict],
+) -> None:
+    """ページ内の埋め込みJSON（__NEXT_DATA__ / application/json 等）から試合オブジェクトを再帰抽出"""
+    if isinstance(node, list):
+        for item in node:
+            _walk_embedded_json_matches(item, season_start_year, res_list, up_list)
+        return
+    if not isinstance(node, dict):
+        return
+
+    home_raw = (
+        node.get("homeTeamName")
+        or node.get("home_team_name")
+        or node.get("homeName")
+        or node.get("home")
+    )
+    away_raw = (
+        node.get("awayTeamName")
+        or node.get("away_team_name")
+        or node.get("awayName")
+        or node.get("away")
+    )
+    date_raw = (
+        node.get("matchDate")
+        or node.get("match_date")
+        or node.get("gameDate")
+        or node.get("date")
+        or ""
+    )
+
+    if isinstance(home_raw, str) and isinstance(away_raw, str) and isinstance(date_raw, str):
+        h_c = clean_club_name(home_raw)
+        a_c = clean_club_name(away_raw)
+        ymd = extract_ymd(date_raw, season_start_year)
+        if (
+            ymd
+            and is_date_in_season(ymd, season_start_year)
+            and is_valid_j3_club(h_c)
+            and is_valid_j3_club(a_c)
+            and h_c != a_c
+            and ("奈良" in h_c or "奈良" in a_c)
+        ):
+            sec_raw = str(node.get("sec") or node.get("section") or node.get("round") or "")
+            m_sec = re.search(r"(\d{1,2})", sec_raw)
+            sec_str = f"第{m_sec.group(1)}節" if m_sec else ""
+            ko_raw = str(
+                node.get("kickoffTime") or node.get("kickoff") or node.get("time") or date_raw
+            )
+            ko_hm = format_ko_hm(ko_raw)
+            date_fmt = f"{ymd[1]}月{ymd[2]}日" + (f" {ko_hm}" if ko_hm else "")
+            venue_str = str(
+                node.get("stadiumName") or node.get("stadium") or node.get("venue") or ""
+            ).strip()
+
+            hs_raw = node.get("homeScore") if "homeScore" in node else node.get("hs")
+            as_raw = node.get("awayScore") if "awayScore" in node else node.get("as")
+            if (
+                hs_raw is not None
+                and as_raw is not None
+                and str(hs_raw).isdigit()
+                and str(as_raw).isdigit()
+            ):
+                res_list.append(
+                    {
+                        "sec": sec_str,
+                        "date": date_fmt,
+                        "home": h_c,
+                        "away": a_c,
+                        "hs": int(hs_raw),
+                        "as": int(as_raw),
+                        "venue": venue_str,
+                    }
+                )
+            else:
+                up_list.append(
+                    {
+                        "sec": sec_str,
+                        "date": date_fmt,
+                        "home": h_c,
+                        "away": a_c,
+                        "venue": venue_str,
+                    }
+                )
+
+    for val in node.values():
+        if isinstance(val, (dict, list)):
+            _walk_embedded_json_matches(val, season_start_year, res_list, up_list)
+
+
 def parse_matches_from_html_soup(
     soup: BeautifulSoup, season_start_year: int
 ) -> tuple[list[dict], list[dict]]:
+    """HTML要素およびscript内JSONの両方から該当シーズンのJ3試合（完了・予定）を抽出"""
     res_list: list[dict] = []
     up_list: list[dict] = []
 
+    # 1. 埋め込みJSONスクリプトの解析
+    for sc in soup.select("script"):
+        sc_type = (sc.get("type") or "").lower()
+        sc_id = (sc.get("id") or "").lower()
+        raw_txt = sc.string or sc.get_text() or ""
+        if not raw_txt or "奈良" not in raw_txt:
+            continue
+        if "json" in sc_type or "next_data" in sc_id or raw_txt.lstrip().startswith("{"):
+            try:
+                parsed_json = json.loads(raw_txt)
+                _walk_embedded_json_matches(parsed_json, season_start_year, res_list, up_list)
+            except Exception:
+                pass
+
+    # 2. HTML要素の解析
     for row_el in soup.select("tr, li, article, div"):
         if row_el.name == "div" and len(row_el.find_all(["tr", "li", "article"])) > 0:
             continue
@@ -421,7 +518,7 @@ def parse_matches_from_html_soup(
             continue
 
         ymd = extract_ymd(txt, season_start_year)
-        if not ymd:
+        if not ymd or not is_date_in_season(ymd, season_start_year):
             continue
 
         m_sec = re.search(r"第(\d{1,2})節", txt)
@@ -431,7 +528,7 @@ def parse_matches_from_html_soup(
         txt_clean = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", txt_clean)
         txt_clean = re.sub(r"第\d{1,2}節", " ", txt_clean)
 
-        m_wd = re.search(r"\(([月火水木金土日])\)", txt)
+        m_wd = re.search(r"\(([月火水木金土日](?:・祝)?)\)", txt)
         wd_str = f"({m_wd.group(1)})" if m_wd else ""
         ko_hm = format_ko_hm(txt)
         ko_str = f" {ko_hm}" if ko_hm else ""
@@ -495,15 +592,35 @@ def parse_matches_from_html_soup(
     return res_list, up_list
 
 
+def build_jleague_search_urls(season_start_year: int) -> list[str]:
+    """シーズン開始年・終了年からJリーグ公式検索URL（通年・前半・後半・月別）を動的に生成"""
+    end_year = season_start_year + 1
+    urls = [
+        JLEAGUE_NARA_DAY_URL,
+        f"{JLEAGUE_SEARCH_BASE_URL}?startdate={season_start_year}-07-01&enddate={end_year}-06-30&period=custom&club=nara",
+        f"{JLEAGUE_SEARCH_BASE_URL}?startdate={season_start_year}-07-01&enddate={end_year}-01-31&period=custom&club=nara",
+        f"{JLEAGUE_SEARCH_BASE_URL}?startdate={end_year}-02-01&enddate={end_year}-06-30&period=custom&club=nara",
+    ]
+    for yr, mo in [
+        (season_start_year, 8),
+        (season_start_year, 9),
+        (season_start_year, 10),
+        (season_start_year, 11),
+        (season_start_year, 12),
+        (end_year, 2),
+        (end_year, 3),
+        (end_year, 4),
+        (end_year, 5),
+    ]:
+        urls.append(f"{JLEAGUE_NARA_DAY_URL}?year={yr}&month={mo:02d}")
+    return urls
+
+
 def fetch_jleague_day_matches(season_start_year: int) -> tuple[list[dict], list[dict]]:
     jl_results: list[dict] = []
     jl_upcoming: list[dict] = []
 
-    target_urls = [
-        JLEAGUE_NARA_DAY_URL,
-        JLEAGUE_NARA_SEARCH_URL,
-        f"https://www.jleague.jp/j3/match/search-list/?startdate={season_start_year + 1}-02-01&enddate={season_start_year + 1}-06-30&period=custom&club=nara",
-    ]
+    target_urls = build_jleague_search_urls(season_start_year)
     seen_u: set[str] = set()
 
     for u in target_urls:
@@ -524,7 +641,9 @@ def fetch_jleague_day_matches(season_start_year: int) -> tuple[list[dict], list[
                 if not href:
                     continue
                 abs_u = urljoin(u, href)
-                if abs_u not in seen_u and re.search(r"(20\d{2}|search-list|day)", abs_u):
+                if abs_u not in seen_u and re.search(
+                    rf"({season_start_year}|{season_start_year + 1}|search-list|day)", abs_u
+                ):
                     seen_u.add(abs_u)
                     try:
                         e_html = fetch_html(abs_u)
@@ -597,6 +716,10 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
                     if "奈良" not in home and "奈良" not in away:
                         continue
 
+                    ymd = extract_ymd(tds[0], season_start_year)
+                    if ymd and not is_date_in_season(ymd, season_start_year):
+                        continue
+
                     j3_row_counter += 1
                     m_sec = re.search(r"第(\d{1,2})節", row_joined)
                     sec_label = f"第{m_sec.group(1)}節" if m_sec else f"第{j3_row_counter}節"
@@ -647,6 +770,8 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
     seen_res_keys: set[tuple] = set()
     for item in club_results + jl_results + sp_results:
         ymd = extract_ymd(item.get("date") or "", season_start_year)
+        if ymd and not is_date_in_season(ymd, season_start_year):
+            continue
         dedup_key = ymd if ymd else (item.get("sec"), item.get("home"), item.get("away"))
         if dedup_key in seen_res_keys:
             continue
@@ -660,6 +785,8 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
     seen_up_keys: set[tuple] = set()
     for item in jl_upcoming + club_upcoming + sp_upcoming:
         ymd = extract_ymd(item.get("date") or "", season_start_year)
+        if ymd and not is_date_in_season(ymd, season_start_year):
+            continue
         dedup_key = ymd if ymd else (item.get("sec"), item.get("home"), item.get("away"))
         if dedup_key in seen_res_keys or dedup_key in seen_up_keys:
             continue
@@ -667,13 +794,6 @@ def fetch_j3_matches(schedule_url: str, season_start_year: int) -> tuple[list[di
         if ymd and ymd in sec_by_ymd:
             item["sec"] = sec_by_ymd[ymd]
         merged_upcoming.append(item)
-
-    # 第23節以降の予定試合が含まれていない場合、2026/27シーズン公式日程を補完
-    existing_secs = {it.get("sec") for it in merged_results + merged_upcoming if it.get("sec")}
-    for fb in FALLBACK_UPCOMING_SEC23_TO_38:
-        if fb["sec"] not in existing_secs:
-            merged_upcoming.append(dict(fb))
-
     merged_upcoming.sort(key=lambda it: date_sort_tuple(it.get("date") or "", season_start_year))
 
     all_chronological = merged_results + merged_upcoming
@@ -963,7 +1083,7 @@ def fetch_football_lab_breakdown(
 def fetch_jleague_player_history_breakdown(
     players: list[dict], season_start_year: int
 ) -> dict[str, dict[str, int]]:
-    """Jリーグ公式選手ページの「出場履歴」から2026/27 J3リーグの（先発・サブ・得点）を直接集計"""
+    """Jリーグ公式選手ページの「出場履歴」から該当シーズンJ3リーグの（先発・サブ・得点）を直接集計"""
     history_stats: dict[str, dict[str, int]] = {}
     try:
         list_html = fetch_html(JLEAGUE_NARA_PLAYER_URL)
@@ -1011,13 +1131,7 @@ def fetch_jleague_player_history_breakdown(
                         continue
 
                     ymd = extract_ymd(cells[0], season_start_year)
-                    if not ymd:
-                        continue
-                    yr, mo, _ = ymd
-                    in_season = (yr == season_start_year and mo >= 7) or (
-                        yr == season_start_year + 1 and mo <= 6
-                    )
-                    if not in_season:
+                    if not ymd or not is_date_in_season(ymd, season_start_year):
                         continue
 
                     app_type = ""
@@ -1033,12 +1147,6 @@ def fetch_jleague_player_history_breakdown(
                         else:
                             subs += 1
 
-                    for c in cells:
-                        if re.fullmatch(r"\d{1,2}", c):
-                            g_num = int(c)
-                            if 0 <= g_num <= 10:
-                                pass
-                    # 得点列（通常 出場区分 の次のセル）
                     for idx_c, c in enumerate(cells):
                         if c in {"先発", "サブ", "途中"} and idx_c + 1 < len(cells):
                             g_v = to_int(cells[idx_c + 1], 0)
@@ -1095,7 +1203,6 @@ def merge_jleague_stats(
         flab_goals = sanitize_goal_value(flab_stat[3]) if flab_stat else 0
         h_goals = sanitize_goal_value(h_stat["goals"]) if h_stat else 0
 
-        # 1. 出場履歴（先発・サブ）が取得できた選手は、先発・途中出場の内訳を優先反映
         if h_stat and h_stat["apps"] > 0:
             base_apps = jl_stat[0] if (jl_stat and jl_stat[0] >= h_stat["apps"]) else h_stat["apps"]
             subs = min(base_apps, h_stat["subs"])
@@ -1111,7 +1218,6 @@ def merge_jleague_stats(
             p["goals"] = max(h_goals, jl_goals, flab_goals)
             continue
 
-        # 2. Jリーグ公式選手テーブル
         if jl_stat:
             apps, starts, subs, _ = jl_stat
             if flab_stat and flab_stat[2] > 0:
@@ -1123,7 +1229,6 @@ def merge_jleague_stats(
             p["goals"] = max(jl_goals, flab_goals)
             continue
 
-        # 3. Football LAB
         if flab_stat and flab_stat[0] > 0:
             apps, starts, subs, _ = flab_stat
             p["apps"] = apps
@@ -1132,7 +1237,6 @@ def merge_jleague_stats(
             p["goals"] = max(flab_goals, jl_goals)
             continue
 
-        # 4. 前回保存データの維持
         if prev_ep:
             apps = to_int(str(prev_ep.get("apps", 0)), 0)
             starts = min(apps, to_int(str(prev_ep.get("starts", 0)), 0))
@@ -1646,13 +1750,26 @@ def main() -> None:
     season_changed = bool(prev_season and prev_season != season_info["label"])
     data["meta"]["season"] = season_info["label"]
 
+    if season_changed:
+        data["results"] = []
+        data["upcoming"] = []
+        data["prevMatch"] = None
+        data["nextMatch"] = None
+        data["manOfTheMatch"] = None
+        data["players"] = []
+        data["meta"]["roundLabel"] = f"{season_info['label']} 開幕前"
+
     existing_players = [] if season_changed else (
         data.get("players") if isinstance(data.get("players"), list) else []
     )
     existing_yt_id = (
-        data.get("highlight", {}).get("youtubeId")
-        if isinstance(data.get("highlight"), dict)
-        else None
+        None
+        if season_changed
+        else (
+            data.get("highlight", {}).get("youtubeId")
+            if isinstance(data.get("highlight"), dict)
+            else None
+        )
     )
     status_notes = []
 
@@ -1677,14 +1794,13 @@ def main() -> None:
                 data["results"] = results_desc
                 data["prevMatch"] = results_desc[0]
                 data["meta"]["roundLabel"] = f"J3 {results_desc[0]['sec']}終了時点"
-            elif season_changed:
-                data["results"] = []
-                data["prevMatch"] = None
-                data["meta"]["roundLabel"] = f"{season_info['label']} 開幕前"
 
             if upcoming:
                 data["upcoming"] = upcoming
                 data["nextMatch"] = upcoming[0]
+            elif results:
+                data["upcoming"] = []
+                data["nextMatch"] = None
             status_notes.append(f"J3(完了{len(results)}・予定{len(upcoming)})")
     except Exception:
         status_notes.append("J3日程エラー")
@@ -1710,11 +1826,8 @@ def main() -> None:
         status_notes.append("選手取得エラー")
 
     if (
-        season_changed
-        or (
-            isinstance(data.get("manOfTheMatch"), dict)
-            and data["manOfTheMatch"].get("name") == "選手名"
-        )
+        isinstance(data.get("manOfTheMatch"), dict)
+        and data["manOfTheMatch"].get("name") == "選手名"
     ):
         data["manOfTheMatch"] = None
 
