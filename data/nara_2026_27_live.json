@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定1) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/07 18:06 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定1) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/07 18:43 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -301,9 +301,9 @@
       "pos": "MF",
       "name": "田村 亮介",
       "origin": "奈良県",
-      "apps": 19,
+      "apps": 20,
       "starts": 5,
-      "subs": 14,
+      "subs": 15,
       "goals": 1
     },
     {
@@ -311,9 +311,9 @@
       "pos": "DF",
       "name": "吉田 新",
       "origin": "千葉県",
-      "apps": 20,
+      "apps": 21,
       "starts": 20,
-      "subs": 0,
+      "subs": 1,
       "goals": 1
     },
     {
@@ -331,9 +331,9 @@
       "pos": "MF",
       "name": "森田 凜",
       "origin": "徳島県",
-      "apps": 20,
+      "apps": 21,
       "starts": 20,
-      "subs": 0,
+      "subs": 1,
       "goals": 0
     },
     {
@@ -351,9 +351,9 @@
       "pos": "MF",
       "name": "安藤 陸登",
       "origin": "兵庫県",
-      "apps": 20,
+      "apps": 21,
       "starts": 17,
-      "subs": 3,
+      "subs": 4,
       "goals": 8
     },
     {
@@ -361,9 +361,9 @@
       "pos": "FW",
       "name": "望月 想空",
       "origin": "兵庫県",
-      "apps": 20,
+      "apps": 21,
       "starts": 5,
-      "subs": 15,
+      "subs": 16,
       "goals": 7
     },
     {
@@ -411,9 +411,9 @@
       "pos": "DF",
       "name": "生駒 稀生",
       "origin": "鹿児島県",
-      "apps": 19,
+      "apps": 20,
       "starts": 18,
-      "subs": 1,
+      "subs": 2,
       "goals": 2
     },
     {
@@ -431,9 +431,9 @@
       "pos": "DF",
       "name": "中山 雅斗",
       "origin": "京都府",
-      "apps": 3,
+      "apps": 4,
       "starts": 0,
-      "subs": 3,
+      "subs": 4,
       "goals": 0
     },
     {
@@ -441,9 +441,9 @@
       "pos": "MF",
       "name": "一村 聖連",
       "origin": "熊本県",
-      "apps": 9,
+      "apps": 10,
       "starts": 1,
-      "subs": 8,
+      "subs": 9,
       "goals": 0
     },
     {
@@ -451,9 +451,9 @@
       "pos": "MF",
       "name": "増田 隼司",
       "origin": "大阪府",
-      "apps": 12,
+      "apps": 13,
       "starts": 9,
-      "subs": 3,
+      "subs": 4,
       "goals": 0
     },
     {
@@ -461,9 +461,9 @@
       "pos": "DF",
       "name": "佐藤 大翔",
       "origin": "神奈川県",
-      "apps": 17,
+      "apps": 18,
       "starts": 17,
-      "subs": 0,
+      "subs": 1,
       "goals": 0
     },
     {
@@ -471,9 +471,9 @@
       "pos": "DF",
       "name": "石井 大生",
       "origin": "神奈川県",
-      "apps": 15,
+      "apps": 16,
       "starts": 8,
-      "subs": 7,
+      "subs": 8,
       "goals": 0
     },
     {
@@ -511,9 +511,9 @@
       "pos": "MF",
       "name": "川西 翔太",
       "origin": "奈良県",
-      "apps": 20,
+      "apps": 21,
       "starts": 18,
-      "subs": 2,
+      "subs": 3,
       "goals": 4
     },
     {
@@ -551,9 +551,9 @@
       "pos": "FW",
       "name": "川﨑 修平",
       "origin": "大阪府",
-      "apps": 19,
+      "apps": 20,
       "starts": 19,
-      "subs": 0,
+      "subs": 1,
       "goals": 4
     },
     {
@@ -581,9 +581,9 @@
       "pos": "GK",
       "name": "マルク・ヴィト",
       "origin": "スペイン",
-      "apps": 20,
+      "apps": 21,
       "starts": 20,
-      "subs": 0,
+      "subs": 1,
       "goals": 0
     },
     {
