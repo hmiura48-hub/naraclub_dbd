@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import unicodedata
 from datetime import datetime, timezone, timedelta
@@ -30,6 +31,9 @@ SPONAVI_JLEAGUE_URLS = [
     "https://sports.yahoo.co.jp/soccer/j3/schedule/",
     "https://sports.yahoo.co.jp/soccer/j3/",
 ]
+
+# 外部AI予想JSON/APIのURL（GitHub ActionsのSecrets / 環境変数で任意指定可能）
+AI_PREDICTIONS_JSON_URL = os.environ.get("AI_PREDICTIONS_JSON_URL", "").strip()
 
 # 既存フロントエンド（index.html）互換の出力パス
 JSON_PATH = Path("data/nara_2026_27_live.json")
@@ -200,6 +204,19 @@ def fetch_html(url: str) -> str:
             except UnicodeDecodeError:
                 continue
         return raw.decode("utf-8", errors="replace")
+
+
+def fetch_json_remote(url: str) -> dict | list | None:
+    req = Request(
+        url,
+        headers={
+            "User-Agent": "NaraClubDashboardBot/1.0",
+            "Accept": "application/json",
+        },
+    )
+    with urlopen(req, timeout=15) as res:
+        raw = res.read().decode("utf-8", errors="replace")
+        return json.loads(raw)
 
 
 def is_valid_page_html(html: str) -> bool:
@@ -710,6 +727,178 @@ def fetch_round_fixtures_all_j3(
             fixtures = fallback
 
     return target_sec, fixtures
+
+
+def _find_club_standing(standings: list[dict] | None, club_name: str) -> dict | None:
+    if not standings or not club_name:
+        return None
+    target = clean_club_name(club_name)
+    for row in standings:
+        c = clean_club_name(row.get("club") or "")
+        if c and (c in target or target in c):
+            return row
+    return None
+
+
+def _compute_team_rating(
+    club_row: dict | None,
+    is_home: bool = False,
+    nara_goal_boost: float = 0.0,
+) -> float:
+    if not club_row:
+        return 0.0
+    played = max(1, int(club_row.get("played") or 1))
+    pts_pm = float(club_row.get("pts") or 0) / played
+    gd_pm = float(club_row.get("gd") or 0) / played
+    gf_pm = float(club_row.get("gf") or 0) / played
+    home_adj = 0.16 if is_home else -0.06
+    return pts_pm * 10.0 + gd_pm * 4.2 + gf_pm * 1.6 + home_adj + nara_goal_boost
+
+
+def _build_model_ai_predictions(
+    fixtures: list[dict],
+    standings: list[dict] | None,
+    players: list[dict] | None,
+    round_sec: str,
+    now_str: str,
+) -> tuple[dict[str, dict], dict]:
+    """外部URL未指定・失敗時のサーバー側AI予想モデル（順位表・選手得点力を反映）"""
+    top_goals = 0
+    if players:
+        top_goals = max(int(p.get("goals") or 0) for p in players if isinstance(p, dict))
+    nara_attack_bonus = min(0.35, top_goals * 0.03)
+
+    preds: dict[str, dict] = {}
+    for f in fixtures:
+        fid = f.get("id") or f"{f.get('home')}_{f.get('away')}"
+        home = f.get("home") or ""
+        away = f.get("away") or ""
+        is_nara_home = "奈良" in home
+        is_nara_away = "奈良" in away
+
+        h_row = _find_club_standing(standings, home)
+        a_row = _find_club_standing(standings, away)
+
+        h_rating = _compute_team_rating(
+            h_row,
+            is_home=True,
+            nara_goal_boost=nara_attack_bonus if is_nara_home else 0.0,
+        )
+        a_rating = _compute_team_rating(
+            a_row,
+            is_home=False,
+            nara_goal_boost=nara_attack_bonus if is_nara_away else 0.0,
+        )
+
+        diff = h_rating - a_rating
+        if diff >= 2.2:
+            choice, hs, as_, reason = "home", 2, 0, f"{home}の攻撃力・勝点指標が優位"
+        elif diff >= 0.75:
+            choice, hs, as_, reason = "home", 1, 0, f"{home}がホーム優位で競り勝ち予想"
+        elif diff <= -2.2:
+            choice, hs, as_, reason = "away", 0, 2, f"{away}の勝点・得失点指標が優位"
+        elif diff <= -0.75:
+            choice, hs, as_, reason = "away", 0, 1, f"{away}がアウェイで優勢予想"
+        else:
+            choice, hs, as_, reason = "draw", 1, 1, "両チームの指標が拮抗しドロー予想"
+
+        preds[fid] = {
+            "home": home,
+            "away": away,
+            "choice": choice,
+            "hs": hs,
+            "as": as_,
+            "reason": reason,
+        }
+
+    meta = {
+        "sourceType": "server_model",
+        "sourceLabel": "J3スタッツAIモデル",
+        "roundSec": round_sec,
+        "updatedAt": now_str,
+    }
+    return preds, meta
+
+
+def fetch_external_ai_predictions(
+    fixtures: list[dict],
+    standings: list[dict] | None,
+    players: list[dict] | None,
+    round_sec: str,
+    now_str: str,
+) -> tuple[dict[str, dict], dict]:
+    """外部AI予想JSON/APIがあれば取得し、無ければサーバー側AIモデルで生成"""
+    if AI_PREDICTIONS_JSON_URL:
+        try:
+            payload = fetch_json_remote(AI_PREDICTIONS_JSON_URL)
+            raw_items: list[dict] = []
+            if isinstance(payload, dict):
+                if isinstance(payload.get("predictions"), list):
+                    raw_items = payload["predictions"]
+                elif isinstance(payload.get("matches"), list):
+                    raw_items = payload["matches"]
+            elif isinstance(payload, list):
+                raw_items = payload
+
+            by_club_pair: dict[tuple[str, str], dict] = {}
+            for item in raw_items:
+                if not isinstance(item, dict):
+                    continue
+                h_c = clean_club_name(item.get("home") or "")
+                a_c = clean_club_name(item.get("away") or "")
+                hs_raw = item.get("hs")
+                as_raw = item.get("as")
+                choice = (item.get("choice") or "").strip().lower()
+
+                if isinstance(hs_raw, int) and isinstance(as_raw, int):
+                    hs, as_ = hs_raw, as_raw
+                    if not choice:
+                        choice = "home" if hs > as_ else ("away" if as_ > hs else "draw")
+                else:
+                    if choice == "home":
+                        hs, as_ = 2, 0
+                    elif choice == "away":
+                        hs, as_ = 0, 2
+                    else:
+                        choice, hs, as_ = "draw", 1, 1
+
+                if h_c and a_c:
+                    by_club_pair[(h_c, a_c)] = {
+                        "home": h_c,
+                        "away": a_c,
+                        "choice": choice,
+                        "hs": hs,
+                        "as": as_,
+                        "reason": str(item.get("reason") or "外部AI予想データ反映"),
+                    }
+
+            if by_club_pair:
+                model_preds, _ = _build_model_ai_predictions(
+                    fixtures, standings, players, round_sec, now_str
+                )
+                merged: dict[str, dict] = {}
+                for f in fixtures:
+                    fid = f.get("id") or f"{f.get('home')}_{f.get('away')}"
+                    h_c = clean_club_name(f.get("home") or "")
+                    a_c = clean_club_name(f.get("away") or "")
+                    matched = by_club_pair.get((h_c, a_c))
+                    if not matched:
+                        for (kh, ka), val in by_club_pair.items():
+                            if (kh in h_c or h_c in kh) and (ka in a_c or a_c in ka):
+                                matched = val
+                                break
+                    merged[fid] = matched or model_preds.get(fid, {})
+
+                return merged, {
+                    "sourceType": "external_url",
+                    "sourceLabel": "外部AI予想フィード",
+                    "roundSec": round_sec,
+                    "updatedAt": now_str,
+                }
+        except Exception:
+            pass
+
+    return _build_model_ai_predictions(fixtures, standings, players, round_sec, now_str)
 
 
 def _apply_master_schedule(
@@ -1858,6 +2047,8 @@ def main() -> None:
         data["nextMatch"] = None
         data["nextRoundSec"] = ""
         data["nextRoundFixtures"] = []
+        data["aiPredictions"] = {}
+        data["aiPredictionsMeta"] = {}
         data["manOfTheMatch"] = None
         data["players"] = []
         data["meta"]["roundLabel"] = f"{season_info['label']} 開幕前"
@@ -1943,6 +2134,21 @@ def main() -> None:
             status_notes.append(f"選手要確認({len(players)}名)")
     except Exception:
         status_notes.append("選手取得エラー")
+
+    try:
+        ai_preds, ai_meta = fetch_external_ai_predictions(
+            data.get("nextRoundFixtures") or DEFAULT_NEXT_ROUND_FIXTURES,
+            data.get("standings"),
+            data.get("players"),
+            data.get("nextRoundSec") or "",
+            now_str,
+        )
+        if ai_preds:
+            data["aiPredictions"] = ai_preds
+            data["aiPredictionsMeta"] = ai_meta
+            status_notes.append(f"AI予想({ai_meta.get('sourceLabel', '完了')})")
+    except Exception:
+        pass
 
     if (
         isinstance(data.get("manOfTheMatch"), dict)
