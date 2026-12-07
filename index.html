@@ -1355,8 +1355,12 @@
         return;
       }
 
-      const hasScore = typeof lm.hs === "number" && typeof lm.as === "number";
-      const scoreDisplay = hasScore ? `${lm.hs} - ${lm.as}` : "VS";
+      const hsNum = lm.hs !== null && lm.hs !== undefined && lm.hs !== "" ? Number(lm.hs) : NaN;
+      const asNum = lm.as !== null && lm.as !== undefined && lm.as !== "" ? Number(lm.as) : NaN;
+      const hasScore = !Number.isNaN(hsNum) && !Number.isNaN(asNum);
+      const scoreDisplay = hasScore
+        ? `${hsNum} - ${asNum}`
+        : (lm.state === "live" || lm.state === "finished" ? "0 - 0" : "VS");
       const pillLabel = lm.state === "live"
         ? `● LIVE 速報 · ${lm.sec || ""}`
         : `MATCH DAY · ${lm.sec || ""}`;
