@@ -164,9 +164,9 @@
 
     /* メインコンテナ */
     .container {
-      max-width: 760px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 14px 12px 24px;
+      padding: 12px 12px 24px;
     }
 
     .view {
@@ -180,7 +180,7 @@
     .card {
       background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
       border-radius: var(--radius);
-      padding: 15px;
+      padding: 14px;
       margin-bottom: 12px;
       box-shadow: var(--shadow);
       border: 1px solid var(--border);
@@ -476,7 +476,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 11px;
+      margin-bottom: 9px;
       gap: 8px;
     }
 
@@ -745,25 +745,30 @@
       gap: 6px 14px;
     }
 
-    /* 順位変動シミュレーター */
+    /* 順位変動シミュレーター（省スペース＆2カラム対応） */
+    .sim-standings-split {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .sim-box {
       background: linear-gradient(135deg, var(--nara-blue-soft) 0%, #f8f5fa 55%, var(--nara-red-soft) 100%);
       border: 1px solid #c9d6ee;
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 12px;
+      border-radius: 12px;
+      padding: 9px 10px;
     }
 
     .sim-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
+      gap: 6px;
+      margin-bottom: 6px;
     }
 
     .sim-heading {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
       color: var(--nara-blue);
     }
@@ -773,7 +778,7 @@
       background: #fff;
       color: var(--nara-blue);
       border-radius: 999px;
-      padding: 4px 11px;
+      padding: 3px 10px;
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
@@ -789,41 +794,42 @@
       background: #fff;
       border: 1px solid #cbd6ea;
       border-left: 4px solid var(--nara-red);
-      border-radius: 10px;
-      padding: 8px 11px;
-      margin-bottom: 10px;
-      font-size: 12px;
+      border-radius: 8px;
+      padding: 6px 9px;
+      margin-bottom: 6px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--text);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     .sim-label {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 800;
       color: var(--muted);
-      margin: 8px 0 5px;
+      margin: 5px 0 3px;
     }
 
-    .sim-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
+    .sim-compact-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
     }
 
     .sim-chip {
       border: 1px solid #c9d6ee;
       background: #fff;
       color: var(--nara-blue);
-      border-radius: 10px;
-      padding: 7px 8px;
-      font-size: 11px;
+      border-radius: 7px;
+      padding: 4px 7px;
+      font-size: 10px;
       font-weight: 700;
       cursor: pointer;
       text-align: center;
+      line-height: 1.25;
     }
 
     .sim-chip.ai-chip {
@@ -844,59 +850,79 @@
     }
 
     .sim-ai-note {
-      margin-top: 6px;
-      font-size: 11px;
+      margin-top: 5px;
+      font-size: 10px;
       color: var(--nara-blue);
       font-weight: 700;
-      background: rgba(255, 255, 255, 0.78);
-      border-radius: 8px;
-      padding: 6px 9px;
-      line-height: 1.4;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 7px;
+      padding: 4px 8px;
+      line-height: 1.35;
+    }
+
+    .sim-details-toggle {
+      margin-top: 6px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid #cbd6ea;
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--nara-blue);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
     }
 
     .sim-fixtures {
-      margin-top: 10px;
-      padding-top: 8px;
+      margin-top: 6px;
+      padding-top: 6px;
       border-top: 1px dashed #cbd6ea;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
+    }
+
+    .sim-fixtures.collapsed {
+      display: none;
     }
 
     .sim-fixture-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 11px;
-      background: rgba(255, 255, 255, 0.72);
-      padding: 5px 8px;
-      border-radius: 8px;
+      gap: 6px;
+      font-size: 10px;
+      background: rgba(255, 255, 255, 0.78);
+      padding: 4px 7px;
+      border-radius: 6px;
     }
 
     .sim-fixture-name {
       font-weight: 700;
       color: var(--text);
       flex: 1;
-      line-height: 1.3;
+      line-height: 1.25;
     }
 
     .sim-select {
       border: 1px solid #c9d6ee;
-      border-radius: 7px;
+      border-radius: 6px;
       background: #fff;
       color: var(--nara-blue);
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      padding: 3px 6px;
+      padding: 2px 5px;
     }
 
     .diff-badge {
       display: inline-block;
-      margin-left: 4px;
-      padding: 1px 5px;
-      border-radius: 6px;
-      font-size: 10px;
+      margin-left: 3px;
+      padding: 1px 4px;
+      border-radius: 5px;
+      font-size: 9px;
       font-weight: 800;
       vertical-align: middle;
     }
@@ -920,10 +946,10 @@
     .zone-legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px 10px;
-      margin-bottom: 10px;
-      padding: 8px 10px;
-      border-radius: 10px;
+      gap: 4px 10px;
+      margin-bottom: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
       background: linear-gradient(90deg, var(--nara-blue-soft) 0%, var(--nara-red-soft) 100%);
       border: 1px solid var(--border);
       font-size: 10px;
@@ -934,13 +960,13 @@
     .zone-item {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
 
     .zone-swatch {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
       flex-shrink: 0;
     }
 
@@ -949,23 +975,36 @@
     .zone-swatch.relegation { background: linear-gradient(135deg, #475569, var(--nara-red-dark)); }
 
     .standings-scroll-v {
-      max-height: 68vh;
+      max-height: 56vh;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
+    }
+
+    @media (min-width: 760px) {
+      .sim-standings-split {
+        display: grid;
+        grid-template-columns: 315px 1fr;
+        gap: 12px;
+        align-items: start;
+      }
+
+      .standings-scroll-v {
+        max-height: 620px;
+      }
     }
 
     table.standings {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12px;
+      font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
 
     table.standings th,
     table.standings td {
-      padding: 9px 6px;
+      padding: 7px 4px;
       border-bottom: 1px solid var(--border);
       text-align: center;
       white-space: nowrap;
@@ -983,43 +1022,43 @@
     table.standings th.col-club,
     table.standings td.col-club {
       text-align: left;
-      padding-left: 8px;
+      padding-left: 6px;
     }
 
     .rank-badge {
       display: inline-block;
-      min-width: 20px;
-      height: 20px;
-      line-height: 20px;
-      border-radius: 6px;
-      font-size: 11px;
+      min-width: 18px;
+      height: 18px;
+      line-height: 18px;
+      border-radius: 5px;
+      font-size: 10px;
       font-weight: 800;
     }
 
     table.standings tr.zone-auto-promo { background: linear-gradient(90deg, rgba(1, 29, 100, 0.08) 0%, rgba(255, 255, 255, 0) 65%); }
-    table.standings tr.zone-auto-promo td:first-child { box-shadow: inset 4px 0 0 var(--nara-blue); }
+    table.standings tr.zone-auto-promo td:first-child { box-shadow: inset 3px 0 0 var(--nara-blue); }
     table.standings tr.zone-auto-promo .rank-badge { background: linear-gradient(135deg, var(--nara-blue), var(--nara-blue-light)); color: #fff; }
 
     table.standings tr.zone-po-promo { background: linear-gradient(90deg, rgba(136, 24, 26, 0.08) 0%, rgba(255, 255, 255, 0) 65%); }
-    table.standings tr.zone-po-promo td:first-child { box-shadow: inset 4px 0 0 var(--nara-red); }
+    table.standings tr.zone-po-promo td:first-child { box-shadow: inset 3px 0 0 var(--nara-red); }
     table.standings tr.zone-po-promo .rank-badge { background: linear-gradient(135deg, var(--nara-red-mid), var(--nara-red)); color: #fff; }
 
     table.standings tr.zone-relegation { background: linear-gradient(90deg, rgba(91, 14, 16, 0.1) 0%, rgba(255, 255, 255, 0) 65%); }
-    table.standings tr.zone-relegation td:first-child { box-shadow: inset 4px 0 0 var(--nara-red-dark); }
+    table.standings tr.zone-relegation td:first-child { box-shadow: inset 3px 0 0 var(--nara-red-dark); }
     table.standings tr.zone-relegation .rank-badge { background: linear-gradient(135deg, #475569, var(--nara-red-dark)); color: #fff; }
 
     table.standings tr.nara-row {
-      background: linear-gradient(90deg, rgba(1, 29, 100, 0.14) 0%, rgba(136, 24, 26, 0.12) 100%);
+      background: linear-gradient(90deg, rgba(1, 29, 100, 0.15) 0%, rgba(136, 24, 26, 0.13) 100%);
       font-weight: 800;
     }
     table.standings tr.nara-row td:first-child { box-shadow: inset 4px 0 0 var(--nara-red); }
 
     .club-tag {
       display: inline-block;
-      margin-left: 5px;
-      padding: 1px 5px;
+      margin-left: 4px;
+      padding: 1px 4px;
       border-radius: 4px;
-      font-size: 9px;
+      font-size: 8px;
       font-weight: 800;
       vertical-align: middle;
     }
@@ -1301,16 +1340,20 @@
     <section id="view-standings" class="view">
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">J3 順位表（全20クラブ）</h2>
+          <h2 class="card-title">J3 順位表＆シミュレーター</h2>
           <span class="card-meta" id="standings-round">--</span>
         </div>
-        <div id="sim-container"></div>
-        <div class="zone-legend" aria-label="昇降格圏凡例">
-          <span class="zone-item"><i class="zone-swatch auto-promo"></i>1〜2位：J2自動昇格圏</span>
-          <span class="zone-item"><i class="zone-swatch po-promo"></i>3〜6位：J2昇格プレーオフ圏</span>
-          <span class="zone-item"><i class="zone-swatch relegation"></i>19〜20位：昇降格・降格圏</span>
+        <div class="sim-standings-split">
+          <div id="sim-container"></div>
+          <div>
+            <div class="zone-legend" aria-label="昇降格圏凡例">
+              <span class="zone-item"><i class="zone-swatch auto-promo"></i>1〜2位：自動昇格</span>
+              <span class="zone-item"><i class="zone-swatch po-promo"></i>3〜6位：PO圏</span>
+              <span class="zone-item"><i class="zone-swatch relegation"></i>19〜20位：降格圏</span>
+            </div>
+            <div id="standings-table-wrap"></div>
+          </div>
         </div>
-        <div id="standings-table-wrap"></div>
       </div>
     </section>
 
@@ -1429,6 +1472,7 @@
 
     const simState = {
       enabled: false,
+      showFixtures: false,
       roundKey: "",
       naraPreset: "ai_pred",
       otherPreset: "ai_pred",
@@ -1499,7 +1543,7 @@
 
     function getRankZone(rank) {
       if (rank <= 2) {
-        return { rowClass: "zone-auto-promo", tagHtml: '<span class="club-tag auto">自動昇格圏</span>' };
+        return { rowClass: "zone-auto-promo", tagHtml: '<span class="club-tag auto">自動昇格</span>' };
       }
       if (rank <= 6) {
         return { rowClass: "zone-po-promo", tagHtml: '<span class="club-tag po">PO圏</span>' };
@@ -1759,8 +1803,10 @@
 
       const naraBefore = baseStandings.find((c) => (c.club || "").includes("奈良"));
       const naraAfter = simStandings.find((c) => (c.club || "").includes("奈良"));
-      const hasCustom = Object.keys(simState.customChoices).length > 0;
+      const customCount = Object.keys(simState.customChoices).length;
+      const hasCustom = customCount > 0;
       const fixtures = getActiveFixtures();
+      const otherFixtures = fixtures.filter((f) => !f.isNara);
       const roundLabel =
         state.nextRoundSec ||
         (state.nextMatch && state.nextMatch.sec) ||
@@ -1770,15 +1816,15 @@
       const naraAiPred = naraFixture ? predictAiFixture(naraFixture, baseStandings) : null;
       const aiSrcLabel =
         (state.aiPredictionsMeta && state.aiPredictionsMeta.sourceLabel) ||
-        "J3スタッツAIモデル";
+        "J3スタッツAI";
 
       const summaryHtml =
         simState.enabled && naraBefore && naraAfter
           ? `
           <div class="sim-summary">
             <div>
-              奈良クラブ：<strong>${naraBefore.rank}位</strong>（勝点${naraBefore.pts}）
-              → <strong>${naraAfter.rank}位</strong>（勝点${naraAfter.pts}）
+              奈良：<strong>${naraBefore.rank}位</strong>(${naraBefore.pts}pt)
+              → <strong>${naraAfter.rank}位</strong>(${naraAfter.pts}pt)
             </div>
             <div>${renderDiffBadge(naraAfter.diff)}</div>
           </div>`
@@ -1786,11 +1832,10 @@
 
       const aiNoteHtml =
         simState.naraPreset === "ai_pred" && naraAiPred
-          ? `<div class="sim-ai-note">🤖 ${aiSrcLabel}：${naraAiPred.label}${naraAiPred.reason ? `（${naraAiPred.reason}）` : ""}</div>`
+          ? `<div class="sim-ai-note">🤖 ${aiSrcLabel}：${naraAiPred.label}</div>`
           : "";
 
-      const otherRowsHtml = fixtures
-        .filter((f) => !f.isNara)
+      const otherRowsHtml = otherFixtures
         .map((f) => {
           const cur = resolveOtherChoice(f, baseStandings);
           return `
@@ -1808,35 +1853,44 @@
       container.innerHTML = `
         <div class="sim-box" id="sim-box">
           <div class="sim-top">
-            <div class="sim-heading">順位変動シミュレーター（${roundLabel}）</div>
+            <div class="sim-heading">シミュレーター（${roundLabel}）</div>
             <button type="button" class="sim-toggle-btn ${simState.enabled ? "active" : ""}" id="sim-toggle-btn">
-              ${simState.enabled ? "反映中（解除）" : "シミュレーション開始"}
+              ${simState.enabled ? "反映中（解除）" : "反映する"}
             </button>
           </div>
           ${summaryHtml}
-          <div class="sim-label">奈良クラブの想定結果</div>
-          <div class="sim-grid">
-            <button type="button" class="sim-chip ai-chip ${simState.naraPreset === "ai_pred" ? "selected-nara" : ""}" data-nara="ai_pred">🤖 AI勝敗予想</button>
-            <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_2_0" ? "selected-nara" : ""}" data-nara="nara_win_2_0">奈良 勝利 (2-0)</button>
-            <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_1_0" ? "selected-nara" : ""}" data-nara="nara_win_1_0">奈良 勝利 (1-0)</button>
-            <button type="button" class="sim-chip ${simState.naraPreset === "draw_1_1" ? "selected-nara" : ""}" data-nara="draw_1_1">引き分け (1-1)</button>
-            <button type="button" class="sim-chip ${simState.naraPreset === "nara_lose_0_1" ? "selected-nara" : ""}" data-nara="nara_lose_0_1">奈良 敗戦 (0-1)</button>
+          <div class="sim-label">奈良クラブの結果</div>
+          <div class="sim-compact-row">
+            <button type="button" class="sim-chip ai-chip ${simState.naraPreset === "ai_pred" ? "selected-nara" : ""}" data-nara="ai_pred">🤖 AI予想</button>
+            <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_2_0" ? "selected-nara" : ""}" data-nara="nara_win_2_0">勝(2-0)</button>
+            <button type="button" class="sim-chip ${simState.naraPreset === "nara_win_1_0" ? "selected-nara" : ""}" data-nara="nara_win_1_0">勝(1-0)</button>
+            <button type="button" class="sim-chip ${simState.naraPreset === "draw_1_1" ? "selected-nara" : ""}" data-nara="draw_1_1">分(1-1)</button>
+            <button type="button" class="sim-chip ${simState.naraPreset === "nara_lose_0_1" ? "selected-nara" : ""}" data-nara="nara_lose_0_1">敗(0-1)</button>
           </div>
           ${aiNoteHtml}
-          <div class="sim-label">他会場の条件（AI予想 / プリセット / 各試合個別）</div>
-          <div class="sim-grid">
-            <button type="button" class="sim-chip ai-chip ${simState.otherPreset === "ai_pred" && !hasCustom ? "selected-other" : ""}" data-other="ai_pred">🤖 AI勝敗予想</button>
-            <button type="button" class="sim-chip ${simState.otherPreset === "draw_all" && !hasCustom ? "selected-other" : ""}" data-other="draw_all">他会場：全試合引分</button>
-            <button type="button" class="sim-chip ${simState.otherPreset === "rival_lose" && !hasCustom ? "selected-other" : ""}" data-other="rival_lose">ライバル不利（好都合）</button>
-            <button type="button" class="sim-chip ${simState.otherPreset === "rival_win" && !hasCustom ? "selected-other" : ""}" data-other="rival_win">ライバル勝利（厳しめ）</button>
-            <button type="button" class="sim-chip" id="sim-clear-custom">個別指定クリア</button>
+          <div class="sim-label">他会場プリセット</div>
+          <div class="sim-compact-row">
+            <button type="button" class="sim-chip ai-chip ${simState.otherPreset === "ai_pred" && !hasCustom ? "selected-other" : ""}" data-other="ai_pred">🤖 AI予想</button>
+            <button type="button" class="sim-chip ${simState.otherPreset === "draw_all" && !hasCustom ? "selected-other" : ""}" data-other="draw_all">全引分</button>
+            <button type="button" class="sim-chip ${simState.otherPreset === "rival_lose" && !hasCustom ? "selected-other" : ""}" data-other="rival_lose">ライバル不利</button>
+            <button type="button" class="sim-chip ${simState.otherPreset === "rival_win" && !hasCustom ? "selected-other" : ""}" data-other="rival_win">ライバル勝</button>
+            ${hasCustom ? `<button type="button" class="sim-chip" id="sim-clear-custom">個別解除</button>` : ""}
           </div>
-          <div class="sim-fixtures">${otherRowsHtml}</div>
+          <button type="button" class="sim-details-toggle" id="sim-fixtures-toggle">
+            <span>${simState.showFixtures ? "▾" : "▸"} 他会場の個別調整（${otherFixtures.length}試合${hasCustom ? `・${customCount}件指定中` : ""}）</span>
+            <span>${simState.showFixtures ? "閉じる" : "開く"}</span>
+          </button>
+          <div class="sim-fixtures ${simState.showFixtures ? "" : "collapsed"}">${otherRowsHtml}</div>
         </div>
       `;
 
       document.getElementById("sim-toggle-btn")?.addEventListener("click", () => {
         simState.enabled = !simState.enabled;
+        renderStandings();
+      });
+
+      document.getElementById("sim-fixtures-toggle")?.addEventListener("click", () => {
+        simState.showFixtures = !simState.showFixtures;
         renderStandings();
       });
 
