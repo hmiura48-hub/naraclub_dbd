@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定1) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/07 09:42 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定1) / 選手(33名) / ハイライト反映 / TOPICS更新（2026/12/07 11:05 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -13,7 +13,7 @@
     "hs": 2,
     "as": 2,
     "venue": "ロートF",
-    "highlightYoutubeId": "jIZsM_JwoJ4"
+    "highlightYoutubeId": "8mmzRWzEdAg"
   },
   "manOfTheMatch": null,
   "nextMatch": {
@@ -615,7 +615,7 @@
       "hs": 2,
       "as": 2,
       "venue": "ロートF",
-      "highlightYoutubeId": "jIZsM_JwoJ4"
+      "highlightYoutubeId": "8mmzRWzEdAg"
     },
     {
       "sec": "第20節",
@@ -799,7 +799,7 @@
     }
   ],
   "highlight": {
-    "youtubeId": "jIZsM_JwoJ4"
+    "youtubeId": "8mmzRWzEdAg"
   },
   "topics": {
     "mode": "offday",
