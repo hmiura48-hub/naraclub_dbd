@@ -12,6 +12,8 @@ from bs4 import BeautifulSoup
 STANDINGS_URL = "https://www.jleague.jp/j3/standings/"
 JLEAGUE_NARA_DAY_URL = "https://www.jleague.jp/club/nara/day/"
 JLEAGUE_NARA_PLAYER_URL = "https://www.jleague.jp/club/nara/player/"
+JLEAGUE_MATCH_INDEX_URL = "https://www.jleague.jp/j3/match/"
+JLEAGUE_SECTION_BASE_URL = "https://www.jleague.jp/match/section/j3/"
 JLEAGUE_SEARCH_BASE_URL = "https://www.jleague.jp/j3/match/search-list/"
 
 NARA_SCHEDULE_INDEX_URL = "https://naraclub.jp/schedule-results/"
@@ -605,6 +607,83 @@ def fetch_sponavi_all_nara_matches(season_start_year: int) -> tuple[list[dict], 
     return sp_results, sp_upcoming
 
 
+def _extract_fixture_pairs_from_soup(
+    soup: BeautifulSoup,
+    target_sec_num: int | None,
+    strict_section: bool,
+) -> list[tuple[str, str]]:
+    """HTML内からJ3の対戦カード（ホーム, アウェイ）を抽出"""
+    pairs: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def push(h_raw: str, a_raw: str) -> None:
+        h_c = clean_club_name(h_raw)
+        a_c = clean_club_name(a_raw)
+        if not (is_valid_j3_club(h_c) and is_valid_j3_club(a_c)) or h_c == a_c:
+            return
+        if (h_c, a_c) not in seen:
+            seen.add((h_c, a_c))
+            pairs.append((h_c, a_c))
+
+    for tr in soup.select("table tr"):
+        row_txt = unicodedata.normalize(
+            "NFKC", re.sub(r"\s+", " ", tr.get_text(" ", strip=True))
+        ).strip()
+        if not row_txt or any(cup in row_txt for cup in ["ルヴァン", "天皇杯", "プレーオフ", "予選"]):
+            continue
+        if target_sec_num is not None:
+            m_sec = re.search(r"第(\d{1,2})節", row_txt)
+            if m_sec and int(m_sec.group(1)) != target_sec_num:
+                continue
+            if strict_section and not m_sec:
+                page_h = unicodedata.normalize(
+                    "NFKC", " ".join(h.get_text(" ", strip=True) for h in soup.select("h1, h2, .sectionTitle"))
+                )
+                if f"第{target_sec_num}節" not in page_h:
+                    continue
+
+        clubs_in_row: list[str] = []
+        for td in tr.find_all(["td", "th"]):
+            cell_txt = clean_club_name(td.get_text(" ", strip=True))
+            if is_valid_j3_club(cell_txt) and cell_txt not in clubs_in_row:
+                clubs_in_row.append(cell_txt)
+        if len(clubs_in_row) == 2:
+            push(clubs_in_row[0], clubs_in_row[1])
+            if len(pairs) >= 10:
+                return pairs
+
+    for row_el in soup.select("tr, li, article, div"):
+        if row_el.name == "div" and len(row_el.find_all(["tr", "li", "article"])) > 0:
+            continue
+        txt = unicodedata.normalize(
+            "NFKC", re.sub(r"\s+", " ", row_el.get_text(" ", strip=True))
+        ).strip()
+        if not txt or len(txt) > 360:
+            continue
+        if any(cup in txt for cup in ["ルヴァン", "天皇杯", "プレーオフ", "予選"]):
+            continue
+
+        if target_sec_num is not None:
+            row_sec_m = re.search(r"第(\d{1,2})節", txt)
+            if row_sec_m and int(row_sec_m.group(1)) != target_sec_num:
+                continue
+
+        txt_clean = re.sub(r"(?:20)?\d{2}[/.-]\d{1,2}[/.-]\d{1,2}", " ", txt)
+        txt_clean = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", txt_clean)
+        txt_clean = re.sub(r"第\d{1,2}節", " ", txt_clean)
+
+        m_vs = re.search(
+            r"([^\s/・|｜()（）]{2,20})\s*(?:vs\.?|VS\.?|対|ー|－|\d{1,2}\s*[-–−ー]\s*\d{1,2})\s*([^\s/・|｜()（）]{2,20})",
+            txt_clean,
+        )
+        if m_vs:
+            push(m_vs.group(1), m_vs.group(2))
+            if len(pairs) >= 10:
+                break
+
+    return pairs
+
+
 def fetch_round_fixtures_all_j3(
     next_match: dict | None,
     season_start_year: int,
@@ -626,22 +705,26 @@ def fetch_round_fixtures_all_j3(
     collected_pairs: list[tuple[str, str]] = []
     seen_pairs: set[tuple[str, str]] = set()
 
-    def add_pair(h_raw: str, a_raw: str) -> None:
-        h_c = clean_club_name(h_raw)
-        a_c = clean_club_name(a_raw)
-        if not (is_valid_j3_club(h_c) and is_valid_j3_club(a_c)) or h_c == a_c:
-            return
-        pair = (h_c, a_c)
-        if pair not in seen_pairs:
-            seen_pairs.add(pair)
-            collected_pairs.append(pair)
+    def merge_pairs(new_pairs: list[tuple[str, str]]) -> None:
+        for h_c, a_c in new_pairs:
+            if (h_c, a_c) not in seen_pairs:
+                seen_pairs.add((h_c, a_c))
+                collected_pairs.append((h_c, a_c))
 
-    candidate_urls = [
-        f"{JLEAGUE_SEARCH_BASE_URL}?startdate={season_start_year}-07-01&enddate={season_start_year + 1}-06-30&period=custom",
-        *SPONAVI_JLEAGUE_URLS,
-    ]
+    candidate_urls: list[tuple[str, bool]] = []
+    if target_sec_num is not None:
+        candidate_urls.append((f"{JLEAGUE_SECTION_BASE_URL}{target_sec_num}/", False))
+    candidate_urls.append((JLEAGUE_MATCH_INDEX_URL, True))
+    candidate_urls.append(
+        (
+            f"{JLEAGUE_SEARCH_BASE_URL}?startdate={season_start_year}-07-01&enddate={season_start_year + 1}-06-30&period=custom",
+            True,
+        )
+    )
+    for sp_url in SPONAVI_JLEAGUE_URLS:
+        candidate_urls.append((sp_url, True))
 
-    for url in candidate_urls:
+    for url, strict_sec in candidate_urls:
         if len(collected_pairs) >= 10:
             break
         try:
@@ -649,35 +732,8 @@ def fetch_round_fixtures_all_j3(
             if not is_valid_page_html(html):
                 continue
             soup = BeautifulSoup(html, "html.parser")
-
-            for row_el in soup.select("tr, li, article, div"):
-                if row_el.name == "div" and len(row_el.find_all(["tr", "li", "article"])) > 0:
-                    continue
-                txt = unicodedata.normalize(
-                    "NFKC", re.sub(r"\s+", " ", row_el.get_text(" ", strip=True))
-                ).strip()
-                if not txt or len(txt) > 360:
-                    continue
-                if any(cup in txt for cup in ["ルヴァン", "天皇杯", "プレーオフ", "予選"]):
-                    continue
-
-                if target_sec_num is not None:
-                    row_sec_m = re.search(r"第(\d{1,2})節", txt)
-                    if row_sec_m and int(row_sec_m.group(1)) != target_sec_num:
-                        continue
-
-                txt_clean = re.sub(r"(?:20)?\d{2}[/.-]\d{1,2}[/.-]\d{1,2}", " ", txt)
-                txt_clean = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", txt_clean)
-                txt_clean = re.sub(r"第\d{1,2}節", " ", txt_clean)
-
-                m_vs = re.search(
-                    r"([^\s/・|｜()（）]{2,20})\s*(?:vs\.?|VS\.?|対|ー|－)\s*([^\s/・|｜()（）]{2,20})",
-                    txt_clean,
-                )
-                if m_vs:
-                    add_pair(m_vs.group(1), m_vs.group(2))
-                    if len(collected_pairs) >= 10:
-                        break
+            extracted = _extract_fixture_pairs_from_soup(soup, target_sec_num, strict_sec)
+            merge_pairs(extracted)
         except Exception:
             continue
 
@@ -1573,9 +1629,12 @@ def fetch_latest_mom(players: list[dict], prev_match: dict | None) -> dict | Non
     return None
 
 
-def fetch_team_news_topics(limit: int = 5) -> list[dict]:
+def fetch_team_news_topics(now_jst: datetime, limit: int = 1) -> list[dict]:
+    """本日（JST同日）付の公式ニュースから主要1件のみ取得（過日は除外）"""
     items: list[dict] = []
     seen_titles: set[str] = set()
+    today_ymd = (now_jst.year, now_jst.month, now_jst.day)
+
     for url in NARA_NEWS_CANDIDATE_URLS:
         try:
             html = fetch_html(url)
@@ -1588,15 +1647,29 @@ def fetch_team_news_topics(limit: int = 5) -> list[dict]:
                 if "/category/" in href or "/player/" in href:
                     continue
                 abs_url = urljoin(url, href)
+
+                parent_el = a.find_parent(["li", "article", "tr", "div"])
+                scope_txt = unicodedata.normalize(
+                    "NFKC",
+                    parent_el.get_text(" ", strip=True)
+                    if parent_el and len(parent_el.get_text(" ", strip=True)) <= 220
+                    else a.get_text(" ", strip=True),
+                ).strip()
                 raw = unicodedata.normalize("NFKC", a.get_text(" ", strip=True)).strip()
                 if not raw or len(raw) < 8:
                     continue
 
-                m_date = re.search(r"(20\d{2}[./-]\d{1,2}[./-]\d{1,2})", raw)
-                date_str = m_date.group(1) if m_date else ""
+                m_date = re.search(r"(20\d{2})[./-](\d{1,2})[./-](\d{1,2})", scope_txt)
+                if not m_date:
+                    continue
+                item_ymd = (int(m_date.group(1)), int(m_date.group(2)), int(m_date.group(3)))
+                if item_ymd != today_ymd:
+                    continue
+
+                date_str = f"{item_ymd[0]}.{item_ymd[1]:02d}.{item_ymd[2]:02d}"
                 title = re.sub(r"20\d{2}[./-]\d{1,2}[./-]\d{1,2}", "", raw)
                 title = re.sub(
-                    r"^(?:INFO|NEWS|TICKET|GOODS|EVENT|TEAM|お知らせ)\s*",
+                    r"^(?:INFO|NEWS|TICKET|GOODS|EVENT|TEAM|RELEASE|MATCH|試合情報|リリース|グッズ|普及・育成|ホームタウン|その他|お知らせ)\s*",
                     "",
                     title,
                     flags=re.IGNORECASE,
@@ -1608,7 +1681,7 @@ def fetch_team_news_topics(limit: int = 5) -> list[dict]:
                 seen_titles.add(title)
                 items.append(
                     {
-                        "badge": date_str or "TEAM NEWS",
+                        "badge": date_str,
                         "text": title,
                         "url": abs_url,
                     }
@@ -1762,12 +1835,25 @@ def fetch_sponavi_live_and_topics(
     )
 
     if not is_match_day:
-        news_items = fetch_team_news_topics(limit=5)
+        news_items = fetch_team_news_topics(now_jst, limit=1)
+        if news_items:
+            return None, {
+                "mode": "offday",
+                "title": "TOPICS｜最新情報",
+                "subtitle": "本日は試合予定がありません（本日公開の主要ニュース）",
+                "items": news_items[:1],
+            }
         return None, {
             "mode": "offday",
-            "title": "TOPICS｜チーム最新情報",
-            "subtitle": "本日は試合予定がありません（奈良クラブ公式ニュース）",
-            "items": news_items,
+            "title": "TOPICS｜最新情報",
+            "subtitle": "本日は試合予定がありません",
+            "items": [
+                {
+                    "badge": "NO NEWS",
+                    "text": "本日の最新情報はありません。",
+                    "url": "https://naraclub.jp/news",
+                }
+            ],
         }
 
     valid_link_url = sponavi_url or jleague_url or JLEAGUE_NARA_DAY_URL
@@ -2110,6 +2196,7 @@ def main() -> None:
         if round_fixtures:
             data["nextRoundSec"] = round_sec
             data["nextRoundFixtures"] = round_fixtures
+            status_notes.append(f"次節カード({len(round_fixtures)}試合)")
     except Exception:
         if not data.get("nextRoundFixtures"):
             data["nextRoundSec"] = (data.get("nextMatch") or {}).get("sec", "第22節")
