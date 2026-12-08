@@ -2032,6 +2032,17 @@
       `;
     }
 
+    function isTodayJstBadge(badgeStr) {
+      const m = String(badgeStr || "").match(/(20\d{2})[./-](\d{1,2})[./-](\d{1,2})/);
+      if (!m) return false;
+      const nowJst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      return (
+        Number(m[1]) === nowJst.getUTCFullYear() &&
+        Number(m[2]) === nowJst.getUTCMonth() + 1 &&
+        Number(m[3]) === nowJst.getUTCDate()
+      );
+    }
+
     function renderTopicsCard() {
       const card = document.getElementById("topics-card");
       const titleEl = document.getElementById("topics-title");
@@ -2039,17 +2050,45 @@
       const listEl = document.getElementById("topics-list");
       const topics = state.topics;
 
-      if (!topics || !Array.isArray(topics.items) || topics.items.length === 0) {
+      if (!topics || !Array.isArray(topics.items)) {
         card.classList.remove("active");
         listEl.innerHTML = "";
         return;
       }
 
       const mode = topics.mode || "offday";
-      titleEl.textContent = topics.title || "TOPICS";
-      subEl.textContent = topics.subtitle || "";
+      let displayItems = topics.items;
 
-      listEl.innerHTML = topics.items.map((it) => {
+      if (mode === "offday") {
+        const todayOnly = topics.items.filter(
+          (it) => it && it.badge !== "NO NEWS" && isTodayJstBadge(it.badge)
+        );
+        if (todayOnly.length > 0) {
+          displayItems = [todayOnly[0]];
+          titleEl.textContent = topics.title || "TOPICS｜最新情報";
+          subEl.textContent = "本日は試合予定がありません（主要1件）";
+        } else {
+          displayItems = [
+            {
+              badge: "NO NEWS",
+              text: "本日の最新情報はありません。",
+              url: "https://naraclub.jp/news"
+            }
+          ];
+          titleEl.textContent = "TOPICS｜最新情報";
+          subEl.textContent = "本日は試合予定がありません";
+        }
+      } else {
+        if (displayItems.length === 0) {
+          card.classList.remove("active");
+          listEl.innerHTML = "";
+          return;
+        }
+        titleEl.textContent = topics.title || "TOPICS";
+        subEl.textContent = topics.subtitle || "";
+      }
+
+      listEl.innerHTML = displayItems.map((it) => {
         const linkHtml = it.url
           ? `<a class="topic-link" href="${it.url}" target="_blank" rel="noopener noreferrer">詳細 ↗</a>`
           : "";
