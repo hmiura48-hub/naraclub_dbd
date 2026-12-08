@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/08 09:38 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/08 10:01 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -915,33 +915,13 @@
   },
   "topics": {
     "mode": "offday",
-    "title": "TOPICS｜チーム最新情報",
-    "subtitle": "本日は試合予定がありません（奈良クラブ公式ニュース）",
+    "title": "TOPICS｜最新情報",
+    "subtitle": "本日は試合予定がありません",
     "items": [
       {
-        "badge": "TEAM NEWS",
-        "text": "12/6(日)開催 「近鉄リテーリングマッチデー」2026/27明治安田J3リーグ 第21節 vs FC大阪戦 試合情報",
-        "url": "https://naraclub.jp/archives/72302"
-      },
-      {
-        "badge": "TEAM NEWS",
-        "text": "【12/6(日)FC大阪戦】ホームゲームにご来場いただく皆さまへ",
-        "url": "https://naraclub.jp/archives/72431"
-      },
-      {
-        "badge": "TEAM NEWS",
-        "text": "【12/6 生駒山ダービー FC大阪戦】新グッズ販売のお知らせ",
-        "url": "https://naraclub.jp/archives/72425"
-      },
-      {
-        "badge": "TEAM NEWS",
-        "text": "12月6日(日)FC大阪戦 「バンビシャス奈良」当日券割引実施のお知らせ",
-        "url": "https://naraclub.jp/archives/72429"
-      },
-      {
-        "badge": "TEAM NEWS",
-        "text": "【U18】「高円宮杯U-18サッカーリーグ2026 NFAリーグ」結果について",
-        "url": "https://naraclub.jp/archives/72410"
+        "badge": "NO NEWS",
+        "text": "本日の最新情報はありません。",
+        "url": "https://naraclub.jp/news"
       }
     ]
   },
@@ -1094,6 +1074,6 @@
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
     "roundSec": "第22節",
-    "updatedAt": "2026/12/08 09:38 JST"
+    "updatedAt": "2026/12/08 10:01 JST"
   }
 }
