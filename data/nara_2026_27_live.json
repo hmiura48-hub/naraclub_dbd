@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/09 15:57 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/09 18:06 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -916,12 +916,12 @@
   "topics": {
     "mode": "offday",
     "title": "TOPICS｜最新情報",
-    "subtitle": "本日は試合予定がありません",
+    "subtitle": "本日は試合予定がありません（本日公開の主要ニュース）",
     "items": [
       {
-        "badge": "NO NEWS",
-        "text": "本日の最新情報はありません。",
-        "url": "https://naraclub.jp/news"
+        "badge": "2026.12.09",
+        "text": "【U13】「 U-13サッカーリーグ2026関西 ヤマトタケルリーグ 2部」結果について",
+        "url": "https://naraclub.jp/archives/72450"
       }
     ]
   },
@@ -1074,6 +1074,6 @@
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
     "roundSec": "第22節",
-    "updatedAt": "2026/12/09 15:57 JST"
+    "updatedAt": "2026/12/09 18:06 JST"
   }
 }
