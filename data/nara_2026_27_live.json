@@ -2,9 +2,21 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/11 23:51 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / 速報(試合前（15:00 KO）)（2026/12/12 01:27 JST）"
   },
-  "liveMatch": null,
+  "liveMatch": {
+    "isMatchDay": true,
+    "state": "pre",
+    "statusText": "試合前（15:00 KO）",
+    "sec": "第22節",
+    "date": "12月12日 15:00",
+    "home": "FC琉球",
+    "away": "奈良クラブ",
+    "hs": null,
+    "as": null,
+    "venue": "沖縄県陸",
+    "url": "https://www.jleague.jp/club/nara/day/"
+  },
   "prevMatch": {
     "sec": "第21節",
     "date": "12月6日(日) 14:00",
@@ -914,14 +926,14 @@
     "youtubeId": "8mmzRWzEdAg"
   },
   "topics": {
-    "mode": "offday",
-    "title": "TOPICS｜最新情報",
-    "subtitle": "本日は試合予定がありません（本日公開の主要ニュース）",
+    "mode": "preview",
+    "title": "TOPICS｜本日の試合見どころ",
+    "subtitle": "第22節 FC琉球 vs 奈良クラブ（15:00）",
     "items": [
       {
-        "badge": "2026.12.11",
-        "text": "【U14】福永大河 選手 2026ナショナルトレセンU-14 4回目メンバー選出のお知らせ",
-        "url": "https://naraclub.jp/archives/72488"
+        "badge": "MATCH DAY",
+        "text": "本日は第22節 FC琉球 vs 奈良クラブの試合開催日です。キックオフ後はここに選手交代・警告・得点の速報が表示されます。",
+        "url": "https://www.jleague.jp/club/nara/day/"
       }
     ]
   },
@@ -1074,6 +1086,6 @@
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
     "roundSec": "第22節",
-    "updatedAt": "2026/12/11 23:51 JST"
+    "updatedAt": "2026/12/12 01:27 JST"
   }
 }
