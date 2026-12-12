@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / 速報(試合前（15:00 KO）)（2026/12/12 17:20 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / 速報(試合前（15:00 KO）)（2026/12/12 18:50 JST）"
   },
   "liveMatch": {
     "isMatchDay": true,
@@ -39,25 +39,25 @@
     {
       "rank": 1,
       "club": "SC相模原",
-      "pts": 43,
-      "played": 21,
+      "pts": 44,
+      "played": 22,
       "w": 13,
-      "d": 4,
+      "d": 5,
       "l": 4,
-      "gf": 38,
-      "ga": 16,
+      "gf": 39,
+      "ga": 17,
       "gd": 22
     },
     {
       "rank": 2,
       "club": "FC大阪",
-      "pts": 40,
-      "played": 21,
+      "pts": 41,
+      "played": 22,
       "w": 11,
-      "d": 7,
+      "d": 8,
       "l": 3,
-      "gf": 37,
-      "ga": 20,
+      "gf": 38,
+      "ga": 21,
       "gd": 17
     },
     {
@@ -313,8 +313,8 @@
       "pos": "MF",
       "name": "田村 亮介",
       "origin": "奈良県",
-      "apps": 20,
-      "starts": 6,
+      "apps": 21,
+      "starts": 7,
       "subs": 14,
       "goals": 1
     },
@@ -323,8 +323,8 @@
       "pos": "DF",
       "name": "吉田 新",
       "origin": "千葉県",
-      "apps": 21,
-      "starts": 21,
+      "apps": 22,
+      "starts": 22,
       "subs": 0,
       "goals": 1
     },
@@ -343,8 +343,8 @@
       "pos": "MF",
       "name": "森田 凜",
       "origin": "徳島県",
-      "apps": 21,
-      "starts": 21,
+      "apps": 22,
+      "starts": 22,
       "subs": 0,
       "goals": 0
     },
@@ -363,9 +363,9 @@
       "pos": "MF",
       "name": "安藤 陸登",
       "origin": "兵庫県",
-      "apps": 21,
+      "apps": 22,
       "starts": 17,
-      "subs": 4,
+      "subs": 5,
       "goals": 8
     },
     {
@@ -373,8 +373,8 @@
       "pos": "FW",
       "name": "望月 想空",
       "origin": "兵庫県",
-      "apps": 21,
-      "starts": 6,
+      "apps": 22,
+      "starts": 7,
       "subs": 15,
       "goals": 7
     },
@@ -393,9 +393,9 @@
       "pos": "MF",
       "name": "後藤 卓磨",
       "origin": "徳島県",
-      "apps": 2,
+      "apps": 3,
       "starts": 0,
-      "subs": 2,
+      "subs": 3,
       "goals": 0
     },
     {
@@ -423,8 +423,8 @@
       "pos": "DF",
       "name": "生駒 稀生",
       "origin": "鹿児島県",
-      "apps": 20,
-      "starts": 19,
+      "apps": 21,
+      "starts": 20,
       "subs": 1,
       "goals": 2
     },
@@ -453,9 +453,9 @@
       "pos": "MF",
       "name": "一村 聖連",
       "origin": "熊本県",
-      "apps": 10,
+      "apps": 11,
       "starts": 1,
-      "subs": 9,
+      "subs": 10,
       "goals": 0
     },
     {
@@ -463,8 +463,8 @@
       "pos": "MF",
       "name": "増田 隼司",
       "origin": "大阪府",
-      "apps": 13,
-      "starts": 10,
+      "apps": 14,
+      "starts": 11,
       "subs": 3,
       "goals": 0
     },
@@ -473,8 +473,8 @@
       "pos": "DF",
       "name": "佐藤 大翔",
       "origin": "神奈川県",
-      "apps": 18,
-      "starts": 18,
+      "apps": 19,
+      "starts": 19,
       "subs": 0,
       "goals": 0
     },
@@ -483,8 +483,8 @@
       "pos": "DF",
       "name": "石井 大生",
       "origin": "神奈川県",
-      "apps": 16,
-      "starts": 9,
+      "apps": 17,
+      "starts": 10,
       "subs": 7,
       "goals": 0
     },
@@ -503,9 +503,9 @@
       "pos": "DF",
       "name": "吉村 弦",
       "origin": "大阪府",
-      "apps": 14,
+      "apps": 15,
       "starts": 5,
-      "subs": 9,
+      "subs": 10,
       "goals": 0
     },
     {
@@ -523,8 +523,8 @@
       "pos": "MF",
       "name": "川西 翔太",
       "origin": "奈良県",
-      "apps": 21,
-      "starts": 19,
+      "apps": 22,
+      "starts": 20,
       "subs": 2,
       "goals": 4
     },
@@ -563,10 +563,10 @@
       "pos": "FW",
       "name": "川﨑 修平",
       "origin": "大阪府",
-      "apps": 20,
-      "starts": 20,
+      "apps": 21,
+      "starts": 21,
       "subs": 0,
-      "goals": 4
+      "goals": 5
     },
     {
       "num": 70,
@@ -593,8 +593,8 @@
       "pos": "GK",
       "name": "マルク・ヴィト",
       "origin": "スペイン",
-      "apps": 21,
-      "starts": 21,
+      "apps": 22,
+      "starts": 22,
       "subs": 0,
       "goals": 0
     },
@@ -603,9 +603,9 @@
       "pos": "FW",
       "name": "森本 ヒマン",
       "origin": "栃木県",
-      "apps": 18,
+      "apps": 19,
       "starts": 1,
-      "subs": 17,
+      "subs": 18,
       "goals": 3
     }
   ],
@@ -1038,8 +1038,8 @@
       "away": "SC相模原",
       "choice": "away",
       "hs": 0,
-      "as": 2,
-      "reason": "SC相模原の勝点・得失点指標が優位"
+      "as": 1,
+      "reason": "SC相模原がアウェイで優勢予想"
     },
     "f6": {
       "home": "ロアッソ熊本",
@@ -1086,6 +1086,6 @@
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
     "roundSec": "第22節",
-    "updatedAt": "2026/12/12 17:20 JST"
+    "updatedAt": "2026/12/12 18:50 JST"
   }
 }
