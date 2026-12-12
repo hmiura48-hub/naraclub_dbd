@@ -1,39 +1,27 @@
 {
   "meta": {
     "season": "2026/27",
-    "roundLabel": "J3 第21節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了21・予定17) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / 速報(試合前（15:00 KO）)（2026/12/12 23:46 JST）"
+    "roundLabel": "J3 第22節終了時点",
+    "source": "自動更新: 順位表(20クラブ) / J3(完了22・予定16) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/13 00:46 JST）"
   },
-  "liveMatch": {
-    "isMatchDay": true,
-    "state": "pre",
-    "statusText": "試合前（15:00 KO）",
-    "sec": "第22節",
-    "date": "12月12日 15:00",
-    "home": "FC琉球",
-    "away": "奈良クラブ",
-    "hs": null,
-    "as": null,
-    "venue": "沖縄県陸",
-    "url": "https://www.jleague.jp/club/nara/day/"
-  },
+  "liveMatch": null,
   "prevMatch": {
-    "sec": "第21節",
-    "date": "12月6日(日) 14:00",
-    "home": "奈良クラブ",
-    "away": "FC大阪",
-    "venue": "ロートF",
-    "hs": 2,
-    "as": 2,
-    "highlightYoutubeId": "8mmzRWzEdAg"
-  },
-  "manOfTheMatch": null,
-  "nextMatch": {
     "sec": "第22節",
     "date": "12月12日(土) 15:00",
     "home": "FC琉球",
     "away": "奈良クラブ",
-    "venue": "沖縄県陸"
+    "venue": "沖縄県陸",
+    "hs": 3,
+    "as": 2,
+    "highlightYoutubeId": "lZuiAJFU8EA"
+  },
+  "manOfTheMatch": null,
+  "nextMatch": {
+    "sec": "第23節",
+    "date": "2月20日(土) 14:00",
+    "home": "奈良クラブ",
+    "away": "カマタマーレ讃岐",
+    "venue": "ロートF"
   },
   "standings": [
     {
@@ -611,13 +599,6 @@
   ],
   "upcoming": [
     {
-      "sec": "第22節",
-      "date": "12月12日(土) 15:00",
-      "home": "FC琉球",
-      "away": "奈良クラブ",
-      "venue": "沖縄県陸"
-    },
-    {
       "sec": "第23節",
       "date": "2月20日(土) 14:00",
       "home": "奈良クラブ",
@@ -732,14 +713,23 @@
   ],
   "results": [
     {
+      "sec": "第22節",
+      "date": "12月12日(土) 15:00",
+      "home": "FC琉球",
+      "away": "奈良クラブ",
+      "venue": "沖縄県陸",
+      "hs": 3,
+      "as": 2,
+      "highlightYoutubeId": "lZuiAJFU8EA"
+    },
+    {
       "sec": "第21節",
       "date": "12月6日(日) 14:00",
       "home": "奈良クラブ",
       "away": "FC大阪",
       "venue": "ロートF",
       "hs": 2,
-      "as": 2,
-      "highlightYoutubeId": "8mmzRWzEdAg"
+      "as": 2
     },
     {
       "sec": "第20節",
@@ -923,26 +913,26 @@
     }
   ],
   "highlight": {
-    "youtubeId": "8mmzRWzEdAg"
+    "youtubeId": "lZuiAJFU8EA"
   },
   "topics": {
-    "mode": "preview",
-    "title": "TOPICS｜本日の試合見どころ",
-    "subtitle": "第22節 FC琉球 vs 奈良クラブ（15:00）",
+    "mode": "offday",
+    "title": "TOPICS｜最新情報",
+    "subtitle": "本日は試合予定がありません",
     "items": [
       {
-        "badge": "MATCH DAY",
-        "text": "本日は第22節 FC琉球 vs 奈良クラブの試合開催日です。キックオフ後はここに選手交代・警告・得点の速報が表示されます。",
-        "url": "https://www.jleague.jp/club/nara/day/"
+        "badge": "NO NEWS",
+        "text": "本日の最新情報はありません。",
+        "url": "https://naraclub.jp/news"
       }
     ]
   },
-  "nextRoundSec": "第22節",
+  "nextRoundSec": "第23節",
   "nextRoundFixtures": [
     {
       "id": "f_nara",
-      "home": "FC琉球",
-      "away": "奈良クラブ",
+      "home": "奈良クラブ",
+      "away": "カマタマーレ讃岐",
       "isNara": true
     },
     {
@@ -1002,12 +992,12 @@
   ],
   "aiPredictions": {
     "f_nara": {
-      "home": "FC琉球",
-      "away": "奈良クラブ",
-      "choice": "away",
-      "hs": 0,
-      "as": 1,
-      "reason": "奈良クラブがアウェイで優勢予想"
+      "home": "奈良クラブ",
+      "away": "カマタマーレ讃岐",
+      "choice": "home",
+      "hs": 2,
+      "as": 0,
+      "reason": "奈良クラブの攻撃力・勝点指標が優位"
     },
     "f2": {
       "home": "レイラック滋賀FC",
@@ -1085,7 +1075,7 @@
   "aiPredictionsMeta": {
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
-    "roundSec": "第22節",
-    "updatedAt": "2026/12/12 23:46 JST"
+    "roundSec": "第23節",
+    "updatedAt": "2026/12/13 00:46 JST"
   }
 }
