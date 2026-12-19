@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第22節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了22・予定16) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/19 14:56 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了22・予定16) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/19 15:48 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -1076,6 +1076,6 @@
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
     "roundSec": "第23節",
-    "updatedAt": "2026/12/19 14:56 JST"
+    "updatedAt": "2026/12/19 15:48 JST"
   }
 }
