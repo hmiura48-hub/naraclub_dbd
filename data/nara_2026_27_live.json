@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第22節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了22・予定16) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/21 23:08 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了22・予定16) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/22 00:01 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -918,12 +918,12 @@
   "topics": {
     "mode": "offday",
     "title": "TOPICS｜最新情報",
-    "subtitle": "本日は試合予定がありません（本日公開の主要ニュース）",
+    "subtitle": "本日は試合予定がありません",
     "items": [
       {
-        "badge": "2026.12.21",
-        "text": "【U18】「高円宮杯JFAU-18サッカープリンスリーグ2026関西プレーオフ」結果について",
-        "url": "https://naraclub.jp/archives/72569"
+        "badge": "NO NEWS",
+        "text": "本日の最新情報はありません。",
+        "url": "https://naraclub.jp/news"
       }
     ]
   },
@@ -1076,6 +1076,6 @@
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
     "roundSec": "第23節",
-    "updatedAt": "2026/12/21 23:08 JST"
+    "updatedAt": "2026/12/22 00:01 JST"
   }
 }
