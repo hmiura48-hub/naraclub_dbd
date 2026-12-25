@@ -2,7 +2,7 @@
   "meta": {
     "season": "2026/27",
     "roundLabel": "J3 第22節終了時点",
-    "source": "自動更新: 順位表(20クラブ) / J3(完了22・予定16) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/25 11:17 JST）"
+    "source": "自動更新: 順位表(20クラブ) / J3(完了22・予定16) / 次節カード(10試合) / 選手(33名) / AI予想(J3スタッツAIモデル) / ハイライト反映 / TOPICS更新（2026/12/25 12:12 JST）"
   },
   "liveMatch": null,
   "prevMatch": {
@@ -922,8 +922,8 @@
     "items": [
       {
         "badge": "2026.12.25",
-        "text": "年末年始休業のお知らせ",
-        "url": "https://naraclub.jp/archives/72664"
+        "text": "2027年度 奈良クラブジュニア セレクション(新3・4年生対象) 及び 練習参加型セレクション(新5・6年生対象)のお知らせ",
+        "url": "https://naraclub.jp/archives/72522"
       }
     ]
   },
@@ -1076,6 +1076,6 @@
     "sourceType": "server_model",
     "sourceLabel": "J3スタッツAIモデル",
     "roundSec": "第23節",
-    "updatedAt": "2026/12/25 11:17 JST"
+    "updatedAt": "2026/12/25 12:12 JST"
   }
 }
